@@ -8,15 +8,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, File, Form, Header, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, Header, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
 
 from app.core.config import PROJECT_ROOT, Settings, settings as default_settings
 from app.core.errors import AppError, error_payload
-from app.models import AnalyzeAccepted, EditSummaryRequest, JobStatus, RetryRequest, SummaryContent, SummaryEnvelope
+from app.models import (
+    AnalyzeAccepted,
+    DeleteConfirmation,
+    EditSummaryRequest,
+    HistoryItem,
+    JobStatus,
+    RetryRequest,
+    SummaryContent,
+    SummaryEnvelope,
+)
 from app.providers.base import LLMProvider
 from app.repositories.sqlite import Database
 from app.services.analysis import AnalysisService, build_provider, validate_content
@@ -116,7 +124,13 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
             "max_files": 1,
             "output_language": "uk",
             "detail_levels": ["short", "standard", "detailed"],
+            "detail_level_labels": {"short": "Короткий", "standard": "Стандартний", "detailed": "Детальний"},
         }
+
+    @app.get("/api/v1/history", response_model=list[HistoryItem])
+    async def get_history(limit: int = Query(default=20, ge=1, le=50)):
+        """Recent documents/jobs, so saved work can be found after returning to the app."""
+        return db.list_recent_jobs(limit)
 
     @app.post("/api/v1/documents/analyze", response_model=AnalyzeAccepted, status_code=202)
     async def analyze_document(
@@ -201,13 +215,13 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
         )
 
     @app.get("/api/v1/jobs/{job_id}/result")
-    async def get_result(job_id: str):
+    async def get_result(job_id: str, version: int | None = Query(default=None, ge=1)):
         job = db.get_job(job_id)
         if not job:
             raise AppError("not_found", "Завдання не знайдено.", 404)
         if job["status"] != "completed":
             raise AppError("result_not_ready", "Конспект ще не готовий.", 409, True)
-        result = db.get_summary(job_id)
+        result = db.get_summary(job_id, version=version)
         if not result:
             raise AppError("result_not_found", "Збережений конспект не знайдено.", 404)
         return result
@@ -272,15 +286,49 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
             return {"job_id": job_id, "status": "cancelling", "message": "Запит на скасування прийнято."}
         return JSONResponse({"job_id": job_id, "status": job["status"]}, status_code=202)
 
-    @app.delete("/api/v1/documents/{document_id}", status_code=204)
-    async def delete_document(document_id: str):
-        paths = db.delete_document(document_id)
-        if paths is None:
-            # Idempotent deletion: repeating the same delete is safe.
-            return Response(status_code=204)
+    @app.post(
+        "/api/v1/documents/{document_id}/delete-confirmation",
+        response_model=DeleteConfirmation,
+        status_code=201,
+    )
+    async def prepare_document_deletion(document_id: str):
+        action_id = f"act_{uuid.uuid4().hex[:20]}"
+        pending = db.create_pending_delete(action_id, document_id)
+        if pending is None:
+            raise AppError("not_found", "Документ не знайдено.", 404)
+        return pending
+
+    @app.post("/api/v1/actions/{action_id}/confirm")
+    async def confirm_action(action_id: str):
+        result, paths, already_confirmed = db.confirm_delete_action(action_id)
+        if result is None:
+            raise AppError("not_found", "Запит на підтвердження не знайдено.", 404)
+        if result.get("status") != "confirmed":
+            raise AppError("action_not_pending", "Цю дію вже скасовано або вона не очікує підтвердження.", 409, False)
         for stored in paths:
             Path(stored).unlink(missing_ok=True)
-        return Response(status_code=204)
+        return {**result, "already_confirmed": already_confirmed}
+
+    @app.post("/api/v1/actions/{action_id}/cancel")
+    async def cancel_action(action_id: str):
+        result = db.cancel_pending_action(action_id)
+        if result is None:
+            raise AppError("not_found", "Запит на підтвердження не знайдено.", 404)
+        if result["status"] == "confirmed":
+            raise AppError("action_already_confirmed", "Дію вже підтверджено; скасувати її неможливо.", 409, False)
+        return result
+
+    @app.delete("/api/v1/documents/{document_id}")
+    async def delete_document(document_id: str):
+        # Keep the old route explicit rather than silently allowing a confirmation bypass.
+        if not db.get_document(document_id):
+            raise AppError("not_found", "Документ не знайдено.", 404)
+        raise AppError(
+            "confirmation_required",
+            "Перед видаленням сервер має створити запит на підтвердження. Використайте POST /delete-confirmation, потім POST /actions/{action_id}/confirm.",
+            409,
+            False,
+        )
 
     return app
 

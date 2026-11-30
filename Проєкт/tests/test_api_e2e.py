@@ -48,6 +48,18 @@ def test_full_happy_path_and_edit_history(app_client, sample_text):
     assert versions[0]["edited"] is False
     assert versions[1]["edited"] is True
 
+    original = app_client.get(f"/api/v1/jobs/{job_id}/result?version=1")
+    latest = app_client.get(f"/api/v1/jobs/{job_id}/result")
+    assert original.status_code == latest.status_code == 200
+    assert original.json()["content"]["title"] != latest.json()["content"]["title"]
+    history = app_client.get("/api/v1/history")
+    assert history.status_code == 200
+    item = next(item for item in history.json() if item["job_id"] == job_id)
+    assert item["has_result"] is True
+    assert item["latest_version"] == 2
+    assert item["latest_edited"] is True
+    assert item["summary_title"] == "Відредагований конспект"
+
 
 def test_idempotency_key_does_not_create_duplicate_job(app_client, sample_text):
     headers = {"Idempotency-Key": "same-submission"}
@@ -131,11 +143,80 @@ def test_docx_upload_and_delete_removes_document(app_client):
 
     stored_path = Path(app_client.app.state.db.get_job(accepted["job_id"])["stored_path"])
     assert stored_path.exists()
-    delete = app_client.delete(f"/api/v1/documents/{accepted['document_id']}")
-    assert delete.status_code == 204
-    assert delete.content == b""
+    direct_delete = app_client.delete(f"/api/v1/documents/{accepted['document_id']}")
+    assert direct_delete.status_code == 409
+    assert direct_delete.json()["error"]["kind"] == "confirmation_required"
+
+    prepared = app_client.post(f"/api/v1/documents/{accepted['document_id']}/delete-confirmation")
+    assert prepared.status_code == 201
+    action = prepared.json()
+    assert action["status"] == "awaiting_confirmation"
+    assert action["document_name"] == "material.docx"
+    assert action["jobs_count"] == 1
+    assert action["versions_count"] == 1
+
+    delete = app_client.post(f"/api/v1/actions/{action['action_id']}/confirm")
+    assert delete.status_code == 200
+    assert delete.json()["status"] == "confirmed"
+    assert delete.json()["deleted"] is True
+    assert delete.json()["already_confirmed"] is False
+    repeated = app_client.post(f"/api/v1/actions/{action['action_id']}/confirm")
+    assert repeated.status_code == 200
+    assert repeated.json()["deleted"] is True
+    assert repeated.json()["already_confirmed"] is True
     assert not stored_path.exists()
     assert app_client.get(f"/api/v1/jobs/{accepted['job_id']}").status_code == 404
+
+
+def test_cancelled_delete_confirmation_does_not_delete_document(app_client, sample_text):
+    accepted = app_client.post(
+        "/api/v1/documents/analyze",
+        files={"file": ("keep.txt", sample_text, "text/plain")},
+    ).json()
+    prepared = app_client.post(f"/api/v1/documents/{accepted['document_id']}/delete-confirmation").json()
+    cancelled = app_client.post(f"/api/v1/actions/{prepared['action_id']}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    confirmation = app_client.post(f"/api/v1/actions/{prepared['action_id']}/confirm")
+    assert confirmation.status_code == 409
+    assert confirmation.json()["error"]["kind"] == "action_not_pending"
+    assert app_client.get(f"/api/v1/jobs/{accepted['job_id']}").status_code == 200
+
+
+def test_invalid_edit_is_rejected_and_saved_version_is_unchanged(app_client, sample_text):
+    accepted = app_client.post(
+        "/api/v1/documents/analyze",
+        files={"file": ("edit-validation.txt", sample_text, "text/plain")},
+    ).json()
+    job_id = accepted["job_id"]
+    original = app_client.get(f"/api/v1/jobs/{job_id}/result").json()
+    body = dict(original["content"])
+    body["key_points"] = [dict(original["content"]["key_points"][0], source_refs=["not-a-source"])]
+    invalid = app_client.patch(f"/api/v1/jobs/{job_id}/result", json=body)
+    assert invalid.status_code == 502
+    assert invalid.json()["error"]["kind"] == "invalid_output"
+    still_saved = app_client.get(f"/api/v1/jobs/{job_id}/result").json()
+    assert still_saved["version"] == 1
+    assert still_saved["content"] == original["content"]
+
+
+def test_ui_config_provides_all_browser_form_choices(app_client):
+    config = app_client.get("/api/ui-config").json()
+    assert config["accepted_extensions"] == [".pdf", ".docx", ".txt"]
+    assert config["max_upload_bytes"] > 0
+    assert config["detail_levels"] == ["short", "standard", "detailed"]
+    assert set(config["detail_level_labels"]) == set(config["detail_levels"])
+
+
+def test_ui_shell_and_static_assets_are_served_by_fastapi(app_client):
+    page = app_client.get("/")
+    script = app_client.get("/assets/app.js")
+    styles = app_client.get("/assets/styles.css")
+    assert page.status_code == script.status_code == styles.status_code == 200
+    assert 'id="historyList"' in page.text
+    assert 'id="versionsList"' in page.text
+    assert "textContent" in script.text
+    assert "innerHTML" not in script.text
 
 
 def test_very_short_text_returns_insufficient_data_warning(app_client):

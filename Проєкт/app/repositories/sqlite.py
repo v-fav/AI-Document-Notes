@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -77,6 +77,15 @@ class Database:
                 CREATE TABLE IF NOT EXISTS idempotency (
                     idempotency_key TEXT PRIMARY KEY,
                     job_id TEXT NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS pending_actions (
+                    action_id TEXT PRIMARY KEY,
+                    action_type TEXT NOT NULL,
+                    document_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    result_json TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS budget_usage (
                     usage_date TEXT PRIMARY KEY,
@@ -182,6 +191,7 @@ class Database:
                 "INSERT INTO summary_versions(job_id, version, payload_json, edited, created_at) VALUES (?, ?, ?, ?, ?)",
                 (job_id, version, json.dumps(payload, ensure_ascii=False), 1 if edited else 0, now),
             )
+            con.execute("UPDATE jobs SET updated_at=? WHERE job_id=?", (now, job_id))
         return version
 
     def get_summary(self, job_id: str, version: int | None = None) -> dict[str, Any] | None:
@@ -201,6 +211,117 @@ class Database:
         with self.connect() as con:
             rows = con.execute("SELECT version, edited, created_at FROM summary_versions WHERE job_id=? ORDER BY version", (job_id,)).fetchall()
             return [{**dict(row), "edited": bool(row["edited"])} for row in rows]
+
+    def get_summary_version(self, job_id: str, version: int) -> dict[str, Any] | None:
+        return self.get_summary(job_id, version)
+
+    def list_recent_jobs(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Return a compact, safe-to-display activity history (never stored file paths)."""
+        limit = max(1, min(int(limit), 50))
+        with self.connect() as con:
+            rows = con.execute(
+                """SELECT j.job_id, j.document_id, d.original_name, j.status, j.stage, j.progress,
+                          j.provider_kind, j.model_name, j.request_id, j.created_at, j.updated_at,
+                          (SELECT MAX(sv.version) FROM summary_versions sv WHERE sv.job_id=j.job_id) AS latest_version,
+                          (SELECT sv.edited FROM summary_versions sv WHERE sv.job_id=j.job_id ORDER BY sv.version DESC LIMIT 1) AS latest_edited,
+                          (SELECT sv.payload_json FROM summary_versions sv WHERE sv.job_id=j.job_id ORDER BY sv.version DESC LIMIT 1) AS latest_payload
+                   FROM jobs j JOIN documents d ON d.document_id=j.document_id
+                   ORDER BY j.updated_at DESC, j.created_at DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        items: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            payload = json.loads(item.pop("latest_payload")) if item.get("latest_payload") else None
+            item["has_result"] = payload is not None
+            item["summary_title"] = (payload or {}).get("content", {}).get("title")
+            item["latest_edited"] = bool(item.get("latest_edited"))
+            items.append(item)
+        return items
+
+    def create_pending_delete(self, action_id: str, document_id: str) -> dict[str, Any] | None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as con:
+            document = con.execute(
+                "SELECT original_name FROM documents WHERE document_id=?", (document_id,),
+            ).fetchone()
+            if not document:
+                return None
+            jobs_count = int(con.execute(
+                "SELECT COUNT(*) FROM jobs WHERE document_id=?", (document_id,),
+            ).fetchone()[0])
+            versions_count = int(con.execute(
+                """SELECT COUNT(*) FROM summary_versions sv
+                   JOIN jobs j ON j.job_id=sv.job_id WHERE j.document_id=?""",
+                (document_id,),
+            ).fetchone()[0])
+            con.execute(
+                """INSERT INTO pending_actions
+                   (action_id, action_type, document_id, status, created_at, updated_at)
+                   VALUES (?, 'delete_document', ?, 'awaiting_confirmation', ?, ?)""",
+                (action_id, document_id, now, now),
+            )
+        return {
+            "action_id": action_id,
+            "document_id": document_id,
+            "status": "awaiting_confirmation",
+            "document_name": str(document["original_name"]),
+            "jobs_count": jobs_count,
+            "versions_count": versions_count,
+            "message": "Підтвердіть видалення документа, усіх завдань і збережених версій.",
+        }
+
+    def cancel_pending_action(self, action_id: str) -> dict[str, Any] | None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as con:
+            row = con.execute("SELECT * FROM pending_actions WHERE action_id=?", (action_id,)).fetchone()
+            if not row:
+                return None
+            if row["status"] == "awaiting_confirmation":
+                con.execute(
+                    "UPDATE pending_actions SET status='cancelled', updated_at=? WHERE action_id=?",
+                    (now, action_id),
+                )
+            return {"action_id": action_id, "status": "cancelled" if row["status"] != "confirmed" else "confirmed"}
+
+    def confirm_delete_action(self, action_id: str) -> tuple[dict[str, Any] | None, list[str], bool]:
+        """Atomically consume a pending delete confirmation; repeated confirms are idempotent."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as con:
+            action = con.execute("SELECT * FROM pending_actions WHERE action_id=?", (action_id,)).fetchone()
+            if not action:
+                return None, [], False
+            if action["status"] == "confirmed":
+                return json.loads(action["result_json"] or "{}"), [], True
+            if action["status"] != "awaiting_confirmation":
+                return {"action_id": action_id, "status": action["status"]}, [], False
+
+            created_at = datetime.fromisoformat(action["created_at"])
+            if datetime.now(timezone.utc) - created_at > timedelta(minutes=10):
+                con.execute(
+                    "UPDATE pending_actions SET status='expired', updated_at=? WHERE action_id=?",
+                    (now, action_id),
+                )
+                return {"action_id": action_id, "status": "expired"}, [], False
+
+            document_id = str(action["document_id"])
+            rows = con.execute("SELECT stored_path FROM documents WHERE document_id=?", (document_id,)).fetchall()
+            paths = [str(row["stored_path"]) for row in rows]
+            result = {
+                "action_id": action_id,
+                "document_id": document_id,
+                "status": "confirmed",
+                "deleted": bool(rows),
+            }
+            # The action record is deliberately not linked by a foreign key: it must
+            # remain available so a repeated confirmation returns the same result.
+            con.execute(
+                """UPDATE pending_actions SET status='confirmed', result_json=?, updated_at=?
+                   WHERE action_id=? AND status='awaiting_confirmation'""",
+                (json.dumps(result, ensure_ascii=False), now, action_id),
+            )
+            con.execute("DELETE FROM documents WHERE document_id=?", (document_id,))
+        return result, paths, False
 
     def reserve_usage_call(self, max_calls: int, max_cost_usd: float) -> tuple[int, float] | None:
         """Atomically reserve one model call before it is sent to a provider."""

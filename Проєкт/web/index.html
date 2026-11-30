@@ -50,11 +50,12 @@
           <div id="fileError" class="field-error" role="alert"></div>
 
           <label class="field-label" for="detailLevel">Рівень деталізації</label>
-          <select id="detailLevel" name="detail_level">
+          <select id="detailLevel" name="detail_level" aria-describedby="detailError">
             <option value="short">Короткий</option>
             <option value="standard" selected>Стандартний</option>
             <option value="detailed">Детальний</option>
           </select>
+          <p id="detailError" class="field-error" role="alert"></p>
           <p class="field-note">Мова конспекту — українська.</p>
           <button id="submitButton" class="button primary full" type="submit" disabled>Створити конспект <span aria-hidden="true">→</span></button>
         </form>
@@ -93,7 +94,7 @@
           </div>
         </section>
 
-        <section id="resultCard" class="result-card card" hidden>
+        <section id="resultCard" class="result-card card" aria-live="polite" aria-label="Результат аналізу" hidden>
           <div class="result-header">
             <div><div class="eyebrow">ГОТОВИЙ РЕЗУЛЬТАТ</div><h2 id="summaryTitle"></h2><p id="summaryMeta" class="muted"></p></div>
             <span id="originBadge" class="origin-badge">Підготовлено</span>
@@ -125,8 +126,21 @@
           <div id="checksBlock" class="checks-block"></div>
           <div id="warningsBlock" class="warnings-block" hidden></div>
           <div class="result-footer"><span id="versionInfo"></span><span id="savedStatus">Збережено локально</span></div>
+          <details id="versionsBlock" class="versions-block">
+            <summary>Історія версій конспекту</summary>
+            <div id="versionsList" class="versions-list"></div>
+          </details>
         </section>
       </section>
+    </section>
+
+    <section class="history-card card" aria-labelledby="historyTitle">
+      <div class="history-heading">
+        <div><div class="eyebrow">ЗБЕРЕЖЕНІ РОБОТИ</div><h2 id="historyTitle">Останні документи</h2></div>
+        <button id="refreshHistoryButton" class="button quiet" type="button">Оновити</button>
+      </div>
+      <p id="historyEmpty" class="muted">Збережених документів поки немає. Після першого аналізу він з’явиться тут.</p>
+      <div id="historyList" class="history-list" aria-live="polite"></div>
     </section>
     <footer class="page-footer"><span>AI Document Notes · Навчальний прототип</span><span>Усі результати слід перевіряти за першоджерелом.</span></footer>
   </main>

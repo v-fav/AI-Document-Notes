@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const ui = {
     form: $("uploadForm"), file: $("fileInput"), drop: $("dropZone"), fileDetails: $("fileDetails"),
-    fileError: $("fileError"), submit: $("submitButton"), detail: $("detailLevel"), limits: $("limitsText"),
+    fileError: $("fileError"), submit: $("submitButton"), detail: $("detailLevel"), detailError: $("detailError"), limits: $("limitsText"),
     provider: $("providerBadge"), empty: $("emptyState"), job: $("jobState"), jobTitle: $("jobTitle"),
     jobStatus: $("jobStatusPill"), jobDesc: $("jobDescription"), progress: $("progressBar"),
     progressText: $("progressText"), stage: $("stageText"), cancel: $("cancelButton"), copyRequest: $("copyRequestId"),
@@ -20,6 +20,8 @@
     delete: $("deleteButton"), editor: $("editorPanel"), editTitle: $("editTitle"),
     editOverview: $("editOverview"), editPoints: $("editPoints"), saveEdit: $("saveEditButton"),
     cancelEdit: $("cancelEditButton"), editError: $("editError"), toast: $("toast"),
+    versionsBlock: $("versionsBlock"), versions: $("versionsList"), history: $("historyList"),
+    historyEmpty: $("historyEmpty"), refreshHistory: $("refreshHistoryButton"),
   };
 
   const state = {
@@ -32,6 +34,9 @@
     idempotencyKey: null,
     lastError: null,
     retryTimer: null,
+    historyItems: [],
+    historyLoading: false,
+    historyRefreshPending: false,
   };
 
   const errorGuidance = {
@@ -50,8 +55,20 @@
     budget: ["Денний ліміт використання вичерпано. Нові виклики будуть доступні після його скидання."],
     invalid_output: ["Спробуйте новий варіант або перевірте, чи достатньо тексту в документі."],
     recorded_not_found: ["Для цього вмісту ще немає записаної відповіді. Виконайте безпечний тест у режимі MOCK або запишіть live-відповідь."],
+    recording_invalid: ["Записана відповідь не відповідає очікуваному формату. Перевірте тестовий запис."],
     worker_interrupted: ["Сервер було перезапущено під час обробки. Повторіть завдання."],
     internal_error: ["Застосунок не зміг завершити операцію. Скопіюйте ID запиту для пошуку запису в журналі."],
+    provider_error: ["Постачальник повернув помилку. Перевірте налаштування моделі та доступність сервісу."],
+    context_budget: ["Документ має забагато тексту для поточного контексту. Скоротіть його або розділіть на менші файли."],
+    configuration_error: ["Перевірте локальні налаштування застосунку та перезапустіть сервер."],
+    bad_request: ["Перевірте формат запиту й повторіть дію."],
+    job_in_progress: ["Поточне завдання ще виконується. Дочекайтеся завершення або скасуйте його."],
+    not_retryable: ["Цей збій не можна виправити повтором того самого запиту. Змініть вхідні дані або налаштування."],
+    result_not_ready: ["Дочекайтеся завершення аналізу. Результат буде доступний після перевірки."],
+    result_not_found: ["Збережений конспект не знайдено. Оновіть історію або створіть новий варіант."],
+    action_already_confirmed: ["Дію вже підтверджено. Повторне виконання не потрібне."],
+    confirmation_required: ["Почніть двоетапне підтвердження дії через інтерфейс застосунку."],
+    action_not_pending: ["Запит на підтвердження більше не активний. Створіть новий запит на дію."],
   };
 
   function node(tag, className, text) {
@@ -99,15 +116,92 @@
     else ui.file.removeAttribute("aria-invalid");
   }
 
+  function setDetailError(message) {
+    ui.detailError.textContent = message || "";
+    if (message) ui.detail.setAttribute("aria-invalid", "true");
+    else ui.detail.removeAttribute("aria-invalid");
+  }
+
   function formatBytes(bytes) {
     if (bytes < 1024) return `${bytes} Б`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
     return `${(bytes / 1024 / 1024).toFixed(2)} МБ`;
   }
 
+  function applyServerConfig(config) {
+    const currentLevel = ui.detail.value || "standard";
+    const labels = config.detail_level_labels || {};
+    ui.detail.replaceChildren();
+    (config.detail_levels || []).forEach((level) => {
+      const option = document.createElement("option");
+      option.value = level;
+      option.textContent = labels[level] || level;
+      ui.detail.append(option);
+    });
+    ui.detail.value = (config.detail_levels || []).includes(currentLevel)
+      ? currentLevel
+      : ((config.detail_levels || []).includes("standard") ? "standard" : (config.detail_levels || [])[0] || "");
+    ui.file.accept = (config.accepted_extensions || []).join(",");
+    updateFilePreview();
+  }
+
+  function statusLabel(status) {
+    return ({ queued: "У черзі", processing: "Виконується", completed: "Готово", failed: "Помилка", cancelled: "Скасовано" })[status] || status;
+  }
+
+  function formatDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Дата невідома" : date.toLocaleString("uk-UA");
+  }
+
+  async function refreshHistory() {
+    if (state.historyLoading) {
+      state.historyRefreshPending = true;
+      return;
+    }
+    state.historyLoading = true;
+    try {
+      const items = await api("/api/v1/history?limit=20");
+      state.historyItems = Array.isArray(items) ? items : [];
+      ui.history.replaceChildren();
+      ui.historyEmpty.hidden = state.historyItems.length > 0;
+      state.historyItems.forEach((item) => {
+        const row = node("article", "history-item");
+        const meta = node("div", "history-item-meta");
+        const heading = node("strong", "", item.summary_title || item.original_name || "Документ без назви");
+        const detail = node("span", "", `${item.original_name} · ${statusLabel(item.status)} · ${formatDate(item.updated_at)}`);
+        const version = item.latest_version
+          ? `Версія ${item.latest_version}${item.latest_edited ? " · відредаговано" : ""}`
+          : (item.status === "completed" ? "Результат збережено" : "Результату ще немає");
+        meta.append(heading, detail, node("small", "", version));
+        const open = node("button", "button quiet history-open", item.status === "completed" ? "Відкрити" : "Переглянути стан");
+        open.type = "button";
+        open.addEventListener("click", () => openHistoryItem(item));
+        row.append(meta, open);
+        ui.history.append(row);
+      });
+    } catch (error) {
+      ui.historyEmpty.hidden = false;
+      ui.historyEmpty.textContent = `Не вдалося завантажити історію: ${error.message}`;
+    } finally {
+      state.historyLoading = false;
+      if (state.historyRefreshPending) {
+        state.historyRefreshPending = false;
+        refreshHistory();
+      }
+    }
+  }
+
+  async function openHistoryItem(item) {
+    history.replaceState(null, "", `/?job=${encodeURIComponent(item.job_id)}`);
+    state.currentJob = { job_id: item.job_id };
+    await pollJob(item.job_id);
+  }
+
   function validateFile(file) {
     if (!file) return "Оберіть файл для аналізу.";
-    const extension = `.${file.name.split(".").pop().toLowerCase()}`;
+    if (!state.config) return "Не вдалося отримати правила завантаження від сервера. Оновіть сторінку.";
+    const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] || "";
     if (!state.config?.accepted_extensions?.includes(extension)) return "Підтримуються лише PDF, DOCX і TXT.";
     if (file.size === 0) return "Файл порожній.";
     if (file.size > state.config.max_upload_bytes) return `Файл перевищує ліміт ${state.config.max_upload_mb} МБ.`;
@@ -119,6 +213,7 @@
     if (!file) {
       ui.fileDetails.hidden = true;
       ui.submit.disabled = true;
+      state.idempotencyKey = null;
       setFieldError("");
       return;
     }
@@ -158,7 +253,7 @@
 
   function applyValidationFields(fields) {
     if (fields?.file) setFieldError(fields.file);
-    if (fields?.detail_level) toast(fields.detail_level);
+    if (fields?.detail_level) setDetailError(fields.detail_level);
     if (fields?.output_language) toast(fields.output_language);
   }
 
@@ -200,10 +295,6 @@
     }
     state.lastError = error;
     $("statusCard").setAttribute("aria-busy", "false");
-  }
-
-  function statusLabel(status) {
-    return ({ queued: "У черзі", processing: "Виконується", completed: "Готово", failed: "Помилка", cancelled: "Скасовано" })[status] || status;
   }
 
   function updateJobView(job) {
@@ -254,6 +345,7 @@
         renderResult(result);
       } else {
         state.polling = false;
+        refreshHistory();
       }
     } catch (error) {
       state.polling = false;
@@ -270,6 +362,9 @@
       return;
     }
     if (state.submitting) return;
+    state.currentJob = null;
+    state.lastError = null;
+    setDetailError("");
     setBusy(true);
     ui.errorPanel.hidden = true;
     const body = new FormData();
@@ -286,6 +381,7 @@
       history.replaceState(null, "", `/?job=${encodeURIComponent(accepted.job_id)}`);
       setBusy(false);
       updateJobView({ ...accepted, stage: "У черзі", progress: 0 });
+      refreshHistory();
       pollJob(accepted.job_id);
     } catch (error) {
       setBusy(false);
@@ -381,6 +477,40 @@
     ui.version.textContent = `Версія ${result.version || 1}${result.edited ? " · відредаговано" : " · оригінал моделі"} · шаблон ${result.prompt_version}`;
     ui.saved.textContent = "Збережено в локальній базі даних";
     ui.editor.hidden = true;
+    loadVersions(result.job_id);
+    refreshHistory();
+  }
+
+  async function loadVersions(jobId) {
+    try {
+      const payload = await api(`/api/v1/jobs/${encodeURIComponent(jobId)}/versions`);
+      ui.versions.replaceChildren();
+      const versions = payload.versions || [];
+      ui.versionsBlock.hidden = versions.length < 2;
+      versions.forEach((version) => {
+        const button = node(
+          "button",
+          `version-button${Number(version.version) === Number(state.currentResult?.version) ? " active" : ""}`,
+          `Версія ${version.version} · ${version.edited ? "відредаговано" : "початкова"} · ${formatDate(version.created_at)}`,
+        );
+        button.type = "button";
+        button.addEventListener("click", () => openResultVersion(jobId, version.version));
+        ui.versions.append(button);
+      });
+    } catch (error) {
+      ui.versionsBlock.hidden = true;
+      console.warn("Не вдалося завантажити історію версій:", error);
+    }
+  }
+
+  async function openResultVersion(jobId, version) {
+    try {
+      const result = await api(`/api/v1/jobs/${encodeURIComponent(jobId)}/result?version=${encodeURIComponent(version)}`);
+      renderResult(result);
+      toast(`Відкрито версію ${version}.`);
+    } catch (error) {
+      toast(error.message);
+    }
   }
 
   function startEdit() {
@@ -440,6 +570,13 @@
 
   async function runNewVariant() {
     if (!state.currentResult?.job_id) return;
+    if (state.currentResult.edited) {
+      const acceptedEdits = window.confirm(
+        "Поточний конспект відредаговано. Створення нового варіанта не видалить ці зміни: вони залишаться в історії попереднього завдання. Продовжити?",
+      );
+      button.setAttribute("aria-pressed", String(Number(version.version) === Number(state.currentResult?.version)));
+      if (!acceptedEdits) return;
+    }
     const oldJobId = state.currentResult.job_id;
     try {
       const accepted = await api(`/api/v1/jobs/${encodeURIComponent(oldJobId)}/retry`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ detail_level: ui.detail.value }) });
@@ -478,10 +615,27 @@
 
   async function deleteDocument() {
     if (!state.currentResult) return;
-    const accepted = window.confirm("Видалити документ, конспекти й збережені версії? Цю дію не можна скасувати.");
-    if (!accepted) return;
+    const documentId = state.currentResult.document_id;
+    let pending;
     try {
-      await api(`/api/v1/documents/${encodeURIComponent(state.currentResult.document_id)}`, { method: "DELETE" });
+      pending = await api(`/api/v1/documents/${encodeURIComponent(documentId)}/delete-confirmation`, { method: "POST" });
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    const accepted = window.confirm(
+      `${pending.message}\n\nДокумент: ${pending.document_name}\nЗавдань: ${pending.jobs_count}\nЗбережених версій: ${pending.versions_count}\n\nЦю дію не можна скасувати після підтвердження.`,
+    );
+    if (!accepted) {
+      try {
+        await api(`/api/v1/actions/${encodeURIComponent(pending.action_id)}/cancel`, { method: "POST" });
+      } catch (error) {
+        toast(`Не вдалося скасувати запит: ${error.message}`);
+      }
+      return;
+    }
+    try {
+      await api(`/api/v1/actions/${encodeURIComponent(pending.action_id)}/confirm`, { method: "POST" });
       state.currentResult = null;
       state.currentJob = null;
       ui.file.value = "";
@@ -489,6 +643,7 @@
       history.replaceState(null, "", "/");
       showEmpty();
       toast("Документ і пов’язані дані видалено.");
+      refreshHistory();
     } catch (error) {
       toast(error.message);
     }
@@ -532,6 +687,7 @@
     try {
       state.config = await api("/api/ui-config");
       ui.limits.textContent = `До ${state.config.max_upload_mb} МБ · до ${state.config.max_pages} сторінок · до ${state.config.max_text_chars.toLocaleString("uk-UA")} символів · без OCR`;
+      applyServerConfig(state.config);
     } catch {
       ui.limits.textContent = "Не вдалося отримати обмеження від сервера. Перевірте з’єднання.";
     }
@@ -546,11 +702,13 @@
       ui.provider.textContent = "Сервер недоступний";
       ui.provider.style.background = "#fff0ef";
     }
+    await refreshHistory();
     await loadFromUrl();
   }
 
   ui.form.addEventListener("submit", submitDocument);
   ui.file.addEventListener("change", updateFilePreview);
+  ui.detail.addEventListener("change", () => setDetailError(""));
   ui.drop.addEventListener("dragover", (event) => { event.preventDefault(); ui.drop.classList.add("dragover"); });
   ui.drop.addEventListener("dragleave", () => ui.drop.classList.remove("dragover"));
   ui.drop.addEventListener("drop", (event) => {
@@ -571,6 +729,7 @@
   ui.newVariant.addEventListener("click", runNewVariant);
   ui.download.addEventListener("click", downloadMarkdown);
   ui.delete.addEventListener("click", deleteDocument);
+  ui.refreshHistory.addEventListener("click", refreshHistory);
   ui.copyRequest.addEventListener("click", () => navigator.clipboard?.writeText(state.currentJob?.request_id || "").then(() => toast("ID запиту скопійовано.")));
   $("copyErrorId").addEventListener("click", () => navigator.clipboard?.writeText(ui.errorId.textContent).then(() => toast("ID запиту скопійовано.")));
   updateFilePreview();

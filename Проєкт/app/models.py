@@ -76,6 +76,34 @@ class AnalyzeAccepted(StrictModel):
     created_at: datetime
 
 
+class HistoryItem(StrictModel):
+    job_id: str
+    document_id: str
+    original_name: str
+    status: Literal["queued", "processing", "completed", "failed", "cancelled"]
+    stage: str
+    progress: int = Field(ge=0, le=100)
+    provider_kind: str | None = None
+    model_name: str | None = None
+    request_id: str
+    created_at: datetime
+    updated_at: datetime
+    has_result: bool = False
+    latest_version: int | None = None
+    latest_edited: bool = False
+    summary_title: str | None = None
+
+
+class DeleteConfirmation(StrictModel):
+    action_id: str
+    document_id: str
+    status: Literal["awaiting_confirmation"]
+    document_name: str
+    jobs_count: int
+    versions_count: int
+    message: str
+
+
 class JobStatus(StrictModel):
     document_id: str
     job_id: str

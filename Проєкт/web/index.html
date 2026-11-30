@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>Конспект — AI-аналіз документів</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="На головну сторінку застосунку">
+      <span class="brand-mark" aria-hidden="true">К</span>
+      <span><strong>Конспект</strong><small>AI-аналіз документів</small></span>
+    </a>
+    <div class="top-meta">
+      <span id="providerBadge" class="mode-pill">Перевірка підключення…</span>
+      <a class="text-link" href="/docs" target="_blank" rel="noreferrer">API</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="intro">
+      <div class="eyebrow">НАВЧАННЯ · АНАЛІЗ · ДЖЕРЕЛА</div>
+      <h1>Перетворіть документ на зрозумілий конспект</h1>
+      <p>Завантажте навчальний матеріал. Застосунок виділить основні положення, терміни й запитання для самоперевірки та збереже посилання на фрагменти першоджерела.</p>
+    </section>
+
+    <section class="workspace" aria-label="Робоча область">
+      <aside class="upload-card card">
+        <div class="card-heading">
+          <div>
+            <div class="eyebrow">НОВИЙ АНАЛІЗ</div>
+            <h2>Завантажити документ</h2>
+          </div>
+          <span class="step-number">01</span>
+        </div>
+        <div class="empty-hint">
+          <strong>Що можна проаналізувати?</strong>
+          <p>PDF із текстовим шаром, DOCX або TXT українською чи англійською мовою. На виході — україномовний конспект із джерелами.</p>
+        </div>
+        <form id="uploadForm" novalidate>
+          <label class="drop-zone" id="dropZone" for="fileInput">
+            <span class="upload-symbol" aria-hidden="true">↑</span>
+            <strong>Оберіть файл або перетягніть його сюди</strong>
+            <span id="fileHint">PDF, DOCX або TXT</span>
+            <input id="fileInput" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" aria-describedby="fileHint fileError" required>
+          </label>
+          <div id="fileDetails" class="file-details" hidden></div>
+          <div id="fileError" class="field-error" role="alert"></div>
+
+          <label class="field-label" for="detailLevel">Рівень деталізації</label>
+          <select id="detailLevel" name="detail_level">
+            <option value="short">Короткий</option>
+            <option value="standard" selected>Стандартний</option>
+            <option value="detailed">Детальний</option>
+          </select>
+          <p class="field-note">Мова конспекту — українська.</p>
+          <button id="submitButton" class="button primary full" type="submit" disabled>Створити конспект <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="limits" id="limitsText">Завантажується інформація про обмеження…</div>
+        <div class="privacy-note"><span aria-hidden="true">◆</span> Документи зберігаються локально в папці застосунку. У режимі Gemini до сервісу передаються лише відібрані текстові фрагменти.</div>
+      </aside>
+
+      <section class="result-column">
+        <section id="statusCard" class="status-card card" aria-live="polite" aria-busy="false">
+          <div class="status-empty" id="emptyState">
+            <span class="empty-icon" aria-hidden="true">▤</span>
+            <div>
+              <h2>Ваш конспект з’явиться тут</h2>
+              <p>Спочатку додайте документ. Перед запуском можна перевірити його назву та розмір.</p>
+            </div>
+          </div>
+          <div id="jobState" hidden>
+            <div class="status-topline">
+              <div><div class="eyebrow">СТАН ЗАВДАННЯ</div><h2 id="jobTitle">Опрацювання документа</h2></div>
+              <span id="jobStatusPill" class="status-pill">У черзі</span>
+            </div>
+            <p id="jobDescription" class="muted">Завдання створено.</p>
+            <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+            <div class="progress-meta"><span id="stageText">Очікування</span><span id="progressText">0%</span></div>
+            <div class="status-actions">
+              <button id="cancelButton" type="button" class="button quiet" hidden>Скасувати аналіз</button>
+              <button id="copyRequestId" type="button" class="button text-button" hidden>Скопіювати ID запиту</button>
+            </div>
+            <div id="errorPanel" class="error-panel" hidden role="alert">
+              <strong id="errorTitle">Не вдалося завершити аналіз</strong>
+              <p id="errorMessage"></p>
+              <p id="errorNextStep" class="muted"></p>
+              <div class="error-footer"><code id="errorRequestId"></code><button id="copyErrorId" class="text-link" type="button">Копіювати ID</button></div>
+              <button id="retryButton" class="button secondary" type="button" hidden>Повторити запит</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="resultCard" class="result-card card" hidden>
+          <div class="result-header">
+            <div><div class="eyebrow">ГОТОВИЙ РЕЗУЛЬТАТ</div><h2 id="summaryTitle"></h2><p id="summaryMeta" class="muted"></p></div>
+            <span id="originBadge" class="origin-badge">Підготовлено</span>
+          </div>
+          <div id="insufficientBox" class="notice warning" hidden></div>
+          <div class="summary-overview">
+            <h3>Короткий огляд</h3>
+            <p id="shortSummary"></p>
+          </div>
+          <div class="result-toolbar">
+            <button id="editButton" class="button secondary" type="button">Редагувати</button>
+            <button id="newVariantButton" class="button quiet" type="button">Створити новий варіант</button>
+            <button id="downloadButton" class="button quiet" type="button">Завантажити .md</button>
+            <button id="deleteButton" class="button danger-quiet" type="button">Видалити документ</button>
+          </div>
+          <div id="editorPanel" class="editor-panel" hidden>
+            <div class="editor-heading"><h3>Редагування конспекту</h3><span class="muted">Початкову версію буде збережено</span></div>
+            <label for="editTitle">Назва</label><input id="editTitle" maxlength="180">
+            <label for="editOverview">Короткий огляд</label><textarea id="editOverview" rows="4" maxlength="3000"></textarea>
+            <div id="editPoints"></div>
+            <div class="editor-actions"><button id="saveEditButton" class="button primary" type="button">Зберегти зміни</button><button id="cancelEditButton" class="button quiet" type="button">Скасувати</button></div>
+            <p id="editError" class="field-error" role="alert"></p>
+          </div>
+          <div class="result-section" id="sectionsBlock"><h3>Тематичні розділи</h3><div id="sectionsList" class="section-list"></div></div>
+          <div class="result-section"><h3>Ключові тези</h3><ol id="pointsList" class="points-list"></ol></div>
+          <div class="result-section" id="termsBlock"><h3>Терміни та визначення</h3><div id="termsList" class="terms-list"></div></div>
+          <div class="result-section" id="questionsBlock"><h3>Запитання для самоперевірки</h3><ol id="questionsList" class="questions-list"></ol></div>
+          <div class="result-section"><h3>Джерела</h3><div id="sourcesList" class="sources-list"></div></div>
+          <div id="checksBlock" class="checks-block"></div>
+          <div id="warningsBlock" class="warnings-block" hidden></div>
+          <div class="result-footer"><span id="versionInfo"></span><span id="savedStatus">Збережено локально</span></div>
+        </section>
+      </section>
+    </section>
+    <footer class="page-footer"><span>AI Document Notes · Навчальний прототип</span><span>Усі результати слід перевіряти за першоджерелом.</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

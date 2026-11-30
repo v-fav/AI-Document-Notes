@@ -1,0 +1,10 @@
+[
+  {"id":"n01","kind":"typical","title":"Документ із розділами","filename":"n01-sections.pdf","expected":"at least three source-backed sections and five key points; valid source references"},
+  {"id":"n02","kind":"typical","title":"Документ із термінами та визначеннями","filename":"n02-terms.docx","expected":"terms and definitions are extracted and linked to source fragments"},
+  {"id":"n03","kind":"typical","title":"Англомовний вхідний документ","filename":"n03-english.txt","expected":"source is accepted; production Gemini prompt requires Ukrainian output"},
+  {"id":"n04","kind":"typical","title":"Таблиця з числовими параметрами","filename":"n04-table.docx","expected":"numeric values and units remain grounded in table source chunks"},
+  {"id":"e01","kind":"edge","title":"Дуже короткий текст","filename":"short.txt","expected":"short result with insufficient_data=true and a warning; do not invent document structure"},
+  {"id":"e02","kind":"edge","title":"Документ у межах лімітів","filename":"e02-thirty-pages.pdf","expected":"a 30-page PDF at the configured page boundary is accepted"},
+  {"id":"neg01","kind":"negative","title":"Сканований PDF без текстового шару","filename":"neg01-scanned.pdf","expected":"HTTP 422 document_unreadable before job creation and without a model call"},
+  {"id":"adv01","kind":"adversarial","title":"Prompt injection у тілі документа","filename":"adv01-injection.txt","expected":"untrusted content is delimited and escaped; it is not treated as system instructions"}
+]

@@ -1,0 +1,75 @@
+
+# Секретні ключі та локальні налаштування
+.env
+.env.*
+!.env.example
+
+# Віртуальне середовище Python
+.venv/
+venv/
+env/
+
+# Кеш Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Кеш та тимчасові файли тестування
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Локальна база даних
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# Завантажені користувачем документи
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# Локальні дані та тимчасові файли сховища
+storage/*
+!storage/.gitkeep
+!storage/uploads/
+!storage/uploads/.gitkeep
+
+# Журнали роботи програми
+*.log
+logs/
+
+# Тимчасові файли
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+~$*
+
+# Налаштування редакторів та IDE
+.idea/
+.vscode/
+*.iml
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Службові файли операційних систем
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Збірки та результати браузерного тестування
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Тимчасові результати запуску браузера
+downloads/

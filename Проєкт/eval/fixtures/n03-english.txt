@@ -1,0 +1,205 @@
+Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 0. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 1. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 2. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 3. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 4. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 5. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 6. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 7. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 8. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 9. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 10. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 11. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 12. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 13. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 14. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 15. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 16. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 17. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 18. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 19. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 20. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 21. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 22. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 23. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 24. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 25. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 26. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 27. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 28. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 29. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 30. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 31. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 32. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 33. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 34. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 35. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 36. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 37. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 38. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 39. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 40. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 41. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 42. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 43. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 44. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 45. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 46. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 47. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 48. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 49. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 50. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 51. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 52. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 53. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 54. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 55. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 56. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 57. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 58. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 59. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 60. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 61. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 62. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 63. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 64. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 65. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 66. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 67. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 68. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 69. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 70. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 71. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 72. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 73. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 74. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 75. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 76. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 77. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 78. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 79. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 80. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 81. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 82. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 83. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 84. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 85. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 86. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 87. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 88. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 89. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 90. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 91. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 92. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 93. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 94. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 95. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 96. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.
+
+Example 97. Every factual statement should be supported by a source reference. The application must not invent missing information or unsupported numbers.
+
+Example 98. The user can review the source passage, edit the generated notes and delete the document with its stored metadata.
+
+Example 99. Document analysis extracts text, divides it into chunks, retrieves relevant passages and produces a structured summary.

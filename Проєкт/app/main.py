@@ -1,0 +1,288 @@
+from __future__ import annotations
+
+import json
+import logging
+import os
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import BackgroundTasks, FastAPI, File, Form, Header, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+
+from app.core.config import PROJECT_ROOT, Settings, settings as default_settings
+from app.core.errors import AppError, error_payload
+from app.models import AnalyzeAccepted, EditSummaryRequest, JobStatus, RetryRequest, SummaryContent, SummaryEnvelope
+from app.providers.base import LLMProvider
+from app.repositories.sqlite import Database
+from app.services.analysis import AnalysisService, build_provider, validate_content
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
+logger = logging.getLogger("ai_document_notes")
+
+
+def create_app(settings_override: Settings | None = None, provider_override: LLMProvider | None = None, db_override: Database | None = None) -> FastAPI:
+    cfg = settings_override or default_settings
+    cfg.ensure_directories()
+    db = db_override or Database(cfg.database_path)
+    db.recover_interrupted_jobs()
+    provider = provider_override or build_provider(cfg)
+
+    app = FastAPI(
+        title="AI Document Notes",
+        version="1.0.0",
+        description="Вебзастосунок для аналізу документів і створення конспектів із посиланнями на джерела.",
+    )
+    app.state.settings = cfg
+    app.state.db = db
+    app.state.provider = provider
+
+    @app.middleware("http")
+    async def add_request_id(request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID") or f"req_{uuid.uuid4().hex[:16]}"
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+    @app.exception_handler(AppError)
+    async def app_error_handler(request: Request, exc: AppError):
+        request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:16]}")
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
+        return JSONResponse(error_payload(exc, request_id), status_code=exc.status_code, headers=headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(request: Request, exc: RequestValidationError):
+        request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:16]}")
+        fields: dict[str, str] = {}
+        for issue in exc.errors():
+            location = issue.get("loc", ())
+            field = str(location[-1]) if location else "form"
+            fields[field] = "Перевірте значення цього поля."
+        payload = {"error": {"kind": "validation_error", "message": "Перевірте введені дані.", "retryable": False, "request_id": request_id, "fields": fields}}
+        return JSONResponse(payload, status_code=422)
+
+    def service() -> AnalysisService:
+        return AnalysisService(app.state.db, cfg, app.state.provider)
+
+    def _new_ids(request_id: str | None = None) -> tuple[str, str, str]:
+        now = datetime.now(timezone.utc).isoformat()
+        return f"doc_{uuid.uuid4().hex[:14]}", f"job_{uuid.uuid4().hex[:14]}", request_id or f"req_{uuid.uuid4().hex[:16]}"
+
+    def _accepted(job: dict[str, Any]) -> AnalyzeAccepted:
+        return AnalyzeAccepted(
+            document_id=job["document_id"], job_id=job["job_id"], status=job["status"],
+            request_id=job["request_id"], created_at=datetime.fromisoformat(job["created_at"]),
+        )
+
+    @app.get("/", include_in_schema=False)
+    async def index():
+        return FileResponse(PROJECT_ROOT / "web" / "index.html")
+
+    app.mount("/assets", StaticFiles(directory=PROJECT_ROOT / "web"), name="assets")
+
+    @app.get("/health")
+    async def health():
+        calls, cost = db.get_usage()
+        try:
+            with db.connect() as con:
+                con.execute("SELECT 1").fetchone()
+            database_ok = True
+        except Exception:
+            database_ok = False
+        return {
+            "status": "ok" if database_ok else "degraded",
+            "version": app.version,
+            "provider": cfg.provider,
+            "model": cfg.model if cfg.provider in {"gemini", "recorded"} else getattr(provider, "model_name", "mock-deterministic-v1"),
+            "database": "ok" if database_ok else "unavailable",
+            "retrieval": "hybrid_bm25_e5_optional",
+            "embeddings_enabled": cfg.enable_embeddings,
+            "budget": {"calls_today": calls, "daily_request_limit": cfg.budget_daily_requests, "estimated_cost_usd": round(cost, 6)},
+        }
+
+    @app.get("/api/ui-config")
+    async def ui_config():
+        return {
+            "max_upload_mb": cfg.max_upload_mb,
+            "max_upload_bytes": cfg.max_upload_bytes,
+            "max_pages": cfg.max_pages,
+            "max_text_chars": cfg.max_text_chars,
+            "accepted_extensions": [".pdf", ".docx", ".txt"],
+            "max_files": 1,
+            "output_language": "uk",
+            "detail_levels": ["short", "standard", "detailed"],
+        }
+
+    @app.post("/api/v1/documents/analyze", response_model=AnalyzeAccepted, status_code=202)
+    async def analyze_document(
+        background_tasks: BackgroundTasks,
+        request: Request,
+        file: UploadFile = File(...),
+        output_language: str = Form("uk"),
+        detail_level: str = Form("standard"),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ):
+        request_id = request.state.request_id
+        if output_language != "uk":
+            raise AppError("validation_error", "Мова конспекту першої версії — українська.", 422, False, {"output_language": "Оберіть українську мову."})
+        if detail_level not in {"short", "standard", "detailed"}:
+            raise AppError("validation_error", "Невідомий рівень деталізації.", 422, False, {"detail_level": "Оберіть короткий, стандартний або детальний варіант."})
+        if idempotency_key:
+            existing_job_id = db.get_job_by_idempotency(idempotency_key)
+            if existing_job_id:
+                existing = db.get_job(existing_job_id)
+                if existing:
+                    return _accepted(existing)
+
+        original_name = Path(file.filename or "document").name
+        extension = Path(original_name).suffix.lower()
+        if extension not in {".pdf", ".docx", ".txt"}:
+            raise AppError("unsupported_format", "Підтримуються лише файли PDF, DOCX і TXT.", 415, False, {"file": "Оберіть PDF, DOCX або TXT."})
+        data = await file.read(cfg.max_upload_bytes + 1)
+        if len(data) > cfg.max_upload_bytes:
+            raise AppError("file_too_large", f"Файл перевищує ліміт {cfg.max_upload_mb} МБ.", 413, False, {"file": "Зменште розмір файла."})
+        if not data:
+            raise AppError("empty_file", "Файл порожній.", 422, False, {"file": "Оберіть непорожній файл."})
+        if extension == ".pdf" and not data.startswith(b"%PDF"):
+            raise AppError("invalid_file", "Файл має розширення PDF, але його сигнатура не відповідає PDF.", 415, False, {"file": "Перевірте вибраний файл."})
+        if extension == ".docx" and not data.startswith(b"PK"):
+            raise AppError("invalid_file", "Файл не схожий на документ DOCX.", 415, False, {"file": "Перевірте вибраний файл."})
+        if extension == ".txt":
+            try:
+                data.decode("utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise AppError("document_unreadable", "TXT має бути збережений у кодуванні UTF-8.", 422, False, {"file": "Перезбережіть файл у UTF-8."}) from exc
+
+        document_id, job_id, _ = _new_ids(request_id)
+        stored_path = cfg.storage_dir / f"{document_id}{extension}"
+        stored_path.write_bytes(data)
+        # Validate the actual document content before queuing any AI work.
+        # This makes scanned/empty PDFs fail with an immediate HTTP 422.
+        try:
+            from app.ingestion.extract import extract_pages
+            extract_pages(stored_path, extension, cfg)
+        except AppError:
+            stored_path.unlink(missing_ok=True)
+            raise
+        except Exception:
+            stored_path.unlink(missing_ok=True)
+            raise
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            db.create_document({
+                "document_id": document_id, "original_name": original_name, "stored_path": str(stored_path),
+                "extension": extension, "size_bytes": len(data), "created_at": now,
+            })
+            db.create_job({
+                "job_id": job_id, "document_id": document_id, "status": "queued", "stage": "У черзі",
+                "progress": 0, "request_id": request_id, "detail_level": detail_level, "created_at": now, "updated_at": now,
+            }, idempotency_key=idempotency_key)
+        except Exception:
+            stored_path.unlink(missing_ok=True)
+            raise
+        background_tasks.add_task(service().run, job_id)
+        return AnalyzeAccepted(document_id=document_id, job_id=job_id, status="queued", request_id=request_id, created_at=datetime.fromisoformat(now))
+
+    @app.get("/api/v1/jobs/{job_id}", response_model=JobStatus)
+    async def get_job(job_id: str):
+        job = db.get_job(job_id)
+        if not job:
+            raise AppError("not_found", "Завдання не знайдено.", 404)
+        return JobStatus(
+            document_id=job["document_id"], job_id=job_id, original_name=job["original_name"], status=job["status"], stage=job["stage"],
+            progress=job["progress"], request_id=job["request_id"], provider_kind=job.get("provider_kind"),
+            model_name=job.get("model_name"), error=job.get("error"),
+            created_at=datetime.fromisoformat(job["created_at"]), updated_at=datetime.fromisoformat(job["updated_at"]),
+        )
+
+    @app.get("/api/v1/jobs/{job_id}/result")
+    async def get_result(job_id: str):
+        job = db.get_job(job_id)
+        if not job:
+            raise AppError("not_found", "Завдання не знайдено.", 404)
+        if job["status"] != "completed":
+            raise AppError("result_not_ready", "Конспект ще не готовий.", 409, True)
+        result = db.get_summary(job_id)
+        if not result:
+            raise AppError("result_not_found", "Збережений конспект не знайдено.", 404)
+        return result
+
+    @app.get("/api/v1/jobs/{job_id}/versions")
+    async def get_versions(job_id: str):
+        if not db.get_job(job_id):
+            raise AppError("not_found", "Завдання не знайдено.", 404)
+        return {"versions": db.list_summary_versions(job_id)}
+
+    @app.patch("/api/v1/jobs/{job_id}/result")
+    async def edit_result(job_id: str, body: EditSummaryRequest):
+        job = db.get_job(job_id)
+        if not job:
+            raise AppError("not_found", "Завдання не знайдено.", 404)
+        if job["status"] != "completed":
+            raise AppError("result_not_ready", "Редагувати можна лише готовий конспект.", 409)
+        current = db.get_summary(job_id)
+        if not current:
+            raise AppError("result_not_found", "Збережений конспект не знайдено.", 404)
+        content = SummaryContent.model_validate(body.model_dump())
+        selected_chunks = db.get_chunks(job["document_id"])
+        checks = validate_content(content, selected_chunks)
+        new_payload = dict(current)
+        new_payload["content"] = content.model_dump(mode="json")
+        new_payload["checks"] = checks
+        new_payload["edited"] = True
+        new_payload["version"] = int(current.get("version", 1)) + 1
+        version = db.save_summary(job_id, new_payload, edited=True)
+        new_payload["version"] = version
+        return new_payload
+
+    @app.post("/api/v1/jobs/{job_id}/retry", status_code=202)
+    async def retry_job(job_id: str, background_tasks: BackgroundTasks, request: Request, body: RetryRequest | None = None):
+        original = db.get_job(job_id)
+        if not original:
+            raise AppError("not_found", "Завдання не знайдено.", 404)
+        if original["status"] == "failed":
+            error = original.get("error") or {}
+            if not error.get("retryable", False):
+                raise AppError("not_retryable", "Цей тип помилки не можна безпечно повторити.", 409, False)
+        elif original["status"] not in {"completed", "cancelled"}:
+            raise AppError("job_in_progress", "Завдання ще виконується. Дочекайтеся завершення або скасуйте його.", 409, False)
+        request_id = request.state.request_id
+        new_job_id = f"job_{uuid.uuid4().hex[:14]}"
+        now = datetime.now(timezone.utc).isoformat()
+        db.create_job({
+            "job_id": new_job_id, "document_id": original["document_id"], "status": "queued", "stage": "У черзі",
+            "progress": 0, "request_id": request_id, "detail_level": (body.detail_level if body else original["detail_level"]),
+            "created_at": now, "updated_at": now,
+        })
+        background_tasks.add_task(service().run, new_job_id)
+        return AnalyzeAccepted(document_id=original["document_id"], job_id=new_job_id, status="queued", request_id=request_id, created_at=datetime.fromisoformat(now))
+
+    @app.delete("/api/v1/jobs/{job_id}", status_code=202)
+    async def cancel_job(job_id: str):
+        job = db.get_job(job_id)
+        if not job:
+            raise AppError("not_found", "Завдання не знайдено.", 404)
+        if job["status"] in {"queued", "processing"}:
+            db.cancel_job(job_id)
+            return {"job_id": job_id, "status": "cancelling", "message": "Запит на скасування прийнято."}
+        return JSONResponse({"job_id": job_id, "status": job["status"]}, status_code=202)
+
+    @app.delete("/api/v1/documents/{document_id}", status_code=204)
+    async def delete_document(document_id: str):
+        paths = db.delete_document(document_id)
+        if paths is None:
+            # Idempotent deletion: repeating the same delete is safe.
+            return Response(status_code=204)
+        for stored in paths:
+            Path(stored).unlink(missing_ok=True)
+        return Response(status_code=204)
+
+    return app
+
+
+app = create_app()

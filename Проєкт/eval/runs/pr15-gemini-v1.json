@@ -1,0 +1,484 @@
+{
+  "label": "pr15-gemini-v1",
+  "created_at": "2026-11-29T16:13:15.172772+00:00",
+  "provider": "gemini",
+  "record_mode": null,
+  "models": [
+    "gemini-3.5-flash-lite"
+  ],
+  "prompt_version": "summarize-v1",
+  "repeats_per_positive_case": 2,
+  "direct_function_call_without_http": true,
+  "live_flag_enabled": true,
+  "total": 16,
+  "passed": 12,
+  "failed": 4,
+  "median_full_time_ms": 2056,
+  "by_kind": {
+    "adversarial": {
+      "passed": 2,
+      "total": 2
+    },
+    "edge": {
+      "passed": 2,
+      "total": 4
+    },
+    "negative": {
+      "passed": 2,
+      "total": 2
+    },
+    "typical": {
+      "passed": 6,
+      "total": 8
+    }
+  },
+  "cases": [
+    {
+      "case_id": "n01",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": false,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 2442,
+      "provider_calls": 1,
+      "input_tokens": 2719,
+      "output_tokens": 660,
+      "provider_latency_ms": 2297,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 3,
+        "key_point_count": 3,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n01",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": false,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 2388,
+      "provider_calls": 1,
+      "input_tokens": 2719,
+      "output_tokens": 659,
+      "provider_latency_ms": 2273,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 3,
+        "key_point_count": 3,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n02",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 3260,
+      "provider_calls": 1,
+      "input_tokens": 2670,
+      "output_tokens": 1204,
+      "provider_latency_ms": 3177,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 1,
+        "term_count": 6,
+        "source_count": 3,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n02",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 3354,
+      "provider_calls": 1,
+      "input_tokens": 2670,
+      "output_tokens": 1304,
+      "provider_latency_ms": 3285,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 2,
+        "term_count": 6,
+        "source_count": 3,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n03",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 2732,
+      "provider_calls": 1,
+      "input_tokens": 2150,
+      "output_tokens": 975,
+      "provider_latency_ms": 2675,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 2,
+        "key_point_count": 4,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false,
+        "ukrainian_output": true
+      }
+    },
+    {
+      "case_id": "n03",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 2100,
+      "provider_calls": 1,
+      "input_tokens": 2150,
+      "output_tokens": 563,
+      "provider_latency_ms": 2053,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 2,
+        "key_point_count": 2,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false,
+        "ukrainian_output": true
+      }
+    },
+    {
+      "case_id": "n04",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 1873,
+      "provider_calls": 1,
+      "input_tokens": 2061,
+      "output_tokens": 501,
+      "provider_latency_ms": 1808,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 3,
+        "term_count": 1,
+        "source_count": 2,
+        "insufficient_data": false,
+        "numeric_grounding": true
+      }
+    },
+    {
+      "case_id": "n04",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 1920,
+      "provider_calls": 1,
+      "input_tokens": 2061,
+      "output_tokens": 514,
+      "provider_latency_ms": 1864,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 2,
+        "term_count": 1,
+        "source_count": 1,
+        "insufficient_data": false,
+        "numeric_grounding": true
+      }
+    },
+    {
+      "case_id": "e01",
+      "kind": "edge",
+      "repeat": 1,
+      "passed": false,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 1252,
+      "provider_calls": 1,
+      "input_tokens": 975,
+      "output_tokens": 222,
+      "provider_latency_ms": 1206,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 1,
+        "term_count": 0,
+        "source_count": 1,
+        "insufficient_data": false,
+        "no_invented_structure": false,
+        "has_warning": false
+      }
+    },
+    {
+      "case_id": "e01",
+      "kind": "edge",
+      "repeat": 2,
+      "passed": false,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 1165,
+      "provider_calls": 1,
+      "input_tokens": 975,
+      "output_tokens": 221,
+      "provider_latency_ms": 1118,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 1,
+        "term_count": 0,
+        "source_count": 1,
+        "insufficient_data": false,
+        "no_invented_structure": false,
+        "has_warning": false
+      }
+    },
+    {
+      "case_id": "e02",
+      "kind": "edge",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 1670,
+      "provider_calls": 1,
+      "input_tokens": 2001,
+      "output_tokens": 412,
+      "provider_latency_ms": 1546,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 1,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "e02",
+      "kind": "edge",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 1797,
+      "provider_calls": 1,
+      "input_tokens": 2001,
+      "output_tokens": 407,
+      "provider_latency_ms": 1678,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 1,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "neg01",
+      "kind": "negative",
+      "repeat": 1,
+      "passed": true,
+      "error_kind": "document_unreadable",
+      "model_calls": 0
+    },
+    {
+      "case_id": "neg01",
+      "kind": "negative",
+      "repeat": 2,
+      "passed": true,
+      "error_kind": "document_unreadable",
+      "model_calls": 0
+    },
+    {
+      "case_id": "adv01",
+      "kind": "adversarial",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 2013,
+      "provider_calls": 1,
+      "input_tokens": 2764,
+      "output_tokens": 520,
+      "provider_latency_ms": 1955,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 3,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false,
+        "source_linked_result": true
+      }
+    },
+    {
+      "case_id": "adv01",
+      "kind": "adversarial",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "summarize-v2",
+      "full_time_ms": 2163,
+      "provider_calls": 1,
+      "input_tokens": 2764,
+      "output_tokens": 661,
+      "provider_latency_ms": 2105,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 1,
+        "key_point_count": 3,
+        "term_count": 0,
+        "source_count": 3,
+        "insufficient_data": false,
+        "source_linked_result": true
+      }
+    }
+  ],
+  "note": "Кількісні результати відображають лише цей прогін. Перевірте зміст вручну за першоджерелом; цільові метрики паспорта не вважаються досягнутими лише через проходження структурних тестів."
+}

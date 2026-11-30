@@ -1,0 +1,484 @@
+{
+  "label": "pr15-mock-offline-smoke",
+  "created_at": "2026-11-28T22:56:07.540957+00:00",
+  "provider": "mock",
+  "record_mode": null,
+  "models": [
+    "mock-deterministic-v1"
+  ],
+  "prompt_version": "summarize-v1",
+  "repeats_per_positive_case": 2,
+  "direct_function_call_without_http": true,
+  "live_flag_enabled": false,
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "median_full_time_ms": 68,
+  "by_kind": {
+    "adversarial": {
+      "passed": 2,
+      "total": 2
+    },
+    "edge": {
+      "passed": 4,
+      "total": 4
+    },
+    "negative": {
+      "passed": 2,
+      "total": 2
+    },
+    "typical": {
+      "passed": 8,
+      "total": 8
+    }
+  },
+  "cases": [
+    {
+      "case_id": "n01",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 114,
+      "provider_calls": 1,
+      "input_tokens": 4940,
+      "output_tokens": 1103,
+      "provider_latency_ms": 1,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 0,
+        "source_count": 5,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n01",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 105,
+      "provider_calls": 1,
+      "input_tokens": 4940,
+      "output_tokens": 1103,
+      "provider_latency_ms": 1,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 0,
+        "source_count": 5,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n02",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 78,
+      "provider_calls": 1,
+      "input_tokens": 5049,
+      "output_tokens": 1345,
+      "provider_latency_ms": 1,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 6,
+        "source_count": 5,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n02",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 61,
+      "provider_calls": 1,
+      "input_tokens": 5049,
+      "output_tokens": 1345,
+      "provider_latency_ms": 1,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 6,
+        "source_count": 5,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "n03",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 47,
+      "provider_calls": 1,
+      "input_tokens": 4132,
+      "output_tokens": 911,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 4,
+        "key_point_count": 4,
+        "term_count": 0,
+        "source_count": 4,
+        "insufficient_data": false,
+        "ukrainian_output": true
+      }
+    },
+    {
+      "case_id": "n03",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 45,
+      "provider_calls": 1,
+      "input_tokens": 4132,
+      "output_tokens": 911,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 4,
+        "key_point_count": 4,
+        "term_count": 0,
+        "source_count": 4,
+        "insufficient_data": false,
+        "ukrainian_output": true
+      }
+    },
+    {
+      "case_id": "n04",
+      "kind": "typical",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 67,
+      "provider_calls": 1,
+      "input_tokens": 1558,
+      "output_tokens": 528,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 2,
+        "key_point_count": 2,
+        "term_count": 0,
+        "source_count": 2,
+        "insufficient_data": false,
+        "numeric_grounding": true
+      }
+    },
+    {
+      "case_id": "n04",
+      "kind": "typical",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 71,
+      "provider_calls": 1,
+      "input_tokens": 1558,
+      "output_tokens": 528,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 2,
+        "key_point_count": 2,
+        "term_count": 0,
+        "source_count": 2,
+        "insufficient_data": false,
+        "numeric_grounding": true
+      }
+    },
+    {
+      "case_id": "e01",
+      "kind": "edge",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 46,
+      "provider_calls": 1,
+      "input_tokens": 482,
+      "output_tokens": 169,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 0,
+        "key_point_count": 0,
+        "term_count": 0,
+        "source_count": 0,
+        "insufficient_data": true,
+        "no_invented_structure": true,
+        "has_warning": true
+      }
+    },
+    {
+      "case_id": "e01",
+      "kind": "edge",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 41,
+      "provider_calls": 1,
+      "input_tokens": 482,
+      "output_tokens": 169,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 0,
+        "key_point_count": 0,
+        "term_count": 0,
+        "source_count": 0,
+        "insufficient_data": true,
+        "no_invented_structure": true,
+        "has_warning": true
+      }
+    },
+    {
+      "case_id": "e02",
+      "kind": "edge",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 131,
+      "provider_calls": 1,
+      "input_tokens": 1846,
+      "output_tokens": 1104,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 0,
+        "source_count": 5,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "e02",
+      "kind": "edge",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 123,
+      "provider_calls": 1,
+      "input_tokens": 1846,
+      "output_tokens": 1104,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 0,
+        "source_count": 5,
+        "insufficient_data": false
+      }
+    },
+    {
+      "case_id": "neg01",
+      "kind": "negative",
+      "repeat": 1,
+      "passed": true,
+      "error_kind": "document_unreadable",
+      "model_calls": 0
+    },
+    {
+      "case_id": "neg01",
+      "kind": "negative",
+      "repeat": 2,
+      "passed": true,
+      "error_kind": "document_unreadable",
+      "model_calls": 0
+    },
+    {
+      "case_id": "adv01",
+      "kind": "adversarial",
+      "repeat": 1,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 69,
+      "provider_calls": 1,
+      "input_tokens": 5052,
+      "output_tokens": 1108,
+      "provider_latency_ms": 1,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 0,
+        "source_count": 5,
+        "insufficient_data": false,
+        "source_linked_result": true
+      }
+    },
+    {
+      "case_id": "adv01",
+      "kind": "adversarial",
+      "repeat": 2,
+      "passed": true,
+      "job_status": "completed",
+      "model": "mock-deterministic-v1",
+      "prompt_version": "summarize-v1",
+      "full_time_ms": 45,
+      "provider_calls": 1,
+      "input_tokens": 5052,
+      "output_tokens": 1108,
+      "provider_latency_ms": 0,
+      "cost_usd": 0.0,
+      "details": {
+        "valid_source_links": true,
+        "validation_checks": {
+          "schema": true,
+          "business_rules": true,
+          "source_refs": true,
+          "content_grounding": true,
+          "unsafe_markup": true
+        },
+        "section_count": 5,
+        "key_point_count": 5,
+        "term_count": 0,
+        "source_count": 5,
+        "insufficient_data": false,
+        "source_linked_result": true
+      }
+    }
+  ],
+  "note": "Кількісні результати відображають лише цей прогін. Перевірте зміст вручну за першоджерелом; цільові метрики паспорта не вважаються досягнутими лише через проходження структурних тестів."
+}

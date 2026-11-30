@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +16,9 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.config import PROJECT_ROOT, Settings, settings as default_settings
 from app.core.errors import AppError, error_payload
+from app.observability import REQUEST_ID, configure_logging, log_event
+from app.reliability.cache import PageExtractionCache
+from app.reliability.gateway import ProviderGateway, SlidingWindowRateLimiter
 from app.models import (
     AnalyzeAccepted,
     DeleteConfirmation,
@@ -36,9 +40,13 @@ logger = logging.getLogger("ai_document_notes")
 def create_app(settings_override: Settings | None = None, provider_override: LLMProvider | None = None, db_override: Database | None = None) -> FastAPI:
     cfg = settings_override or default_settings
     cfg.ensure_directories()
+    configure_logging(cfg.log_dir)
     db = db_override or Database(cfg.database_path)
     db.recover_interrupted_jobs()
     provider = provider_override or build_provider(cfg)
+    provider_gateway = ProviderGateway(provider, cfg)
+    extraction_cache = PageExtractionCache(cfg.extraction_cache_ttl_seconds, cfg.extraction_cache_max_entries)
+    rate_limiter = SlidingWindowRateLimiter(cfg.client_rate_limit_requests, cfg.client_rate_limit_window_seconds)
 
     app = FastAPI(
         title="AI Document Notes",
@@ -48,18 +56,27 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
     app.state.settings = cfg
     app.state.db = db
     app.state.provider = provider
+    app.state.provider_gateway = provider_gateway
+    app.state.extraction_cache = extraction_cache
+    app.state.rate_limiter = rate_limiter
 
     @app.middleware("http")
     async def add_request_id(request: Request, call_next):
-        request_id = request.headers.get("X-Request-ID") or f"req_{uuid.uuid4().hex[:16]}"
+        supplied = request.headers.get("X-Request-ID", "")
+        request_id = supplied if re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", supplied) else f"req_{uuid.uuid4().hex[:16]}"
         request.state.request_id = request_id
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = request_id
-        return response
+        token = REQUEST_ID.set(request_id)
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = request_id
+            return response
+        finally:
+            REQUEST_ID.reset(token)
 
     @app.exception_handler(AppError)
     async def app_error_handler(request: Request, exc: AppError):
         request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:16]}")
+        log_event(30 if exc.status_code < 500 else 40, "request_failed", request_id=request_id, kind=exc.kind, status=exc.status_code, retry_after=exc.retry_after)
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
         return JSONResponse(error_payload(exc, request_id), status_code=exc.status_code, headers=headers)
 
@@ -72,10 +89,25 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
             field = str(location[-1]) if location else "form"
             fields[field] = "Перевірте значення цього поля."
         payload = {"error": {"kind": "validation_error", "message": "Перевірте введені дані.", "retryable": False, "request_id": request_id, "fields": fields}}
+        log_event(30, "request_validation_failed", request_id=request_id, kind="validation_error", status=422)
         return JSONResponse(payload, status_code=422)
 
+    @app.exception_handler(Exception)
+    async def unexpected_error_handler(request: Request, exc: Exception):
+        request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:16]}")
+        log_event(40, "unexpected_request_error", request_id=request_id, kind="internal", status=500, exception_type=type(exc).__name__)
+        payload = {"error": {"kind": "internal", "message": "Сталася внутрішня помилка. Передайте підтримці ідентифікатор запиту.", "retryable": False, "request_id": request_id}}
+        return JSONResponse(payload, status_code=500)
+
     def service() -> AnalysisService:
-        return AnalysisService(app.state.db, cfg, app.state.provider)
+        # Keep the shared gateway aligned when tests or runtime wiring replace
+        # app.state.provider after application creation.
+        app.state.provider_gateway.provider = app.state.provider
+        return AnalysisService(
+            app.state.db, cfg, app.state.provider,
+            gateway=app.state.provider_gateway,
+            extraction_cache=app.state.extraction_cache,
+        )
 
     def _new_ids(request_id: str | None = None) -> tuple[str, str, str]:
         now = datetime.now(timezone.utc).isoformat()
@@ -102,15 +134,20 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
             database_ok = True
         except Exception:
             database_ok = False
+        provider_health = provider_gateway.health()
+        app_status = "ok" if database_ok and provider_health["breaker"] != "open" and cfg.ai_enabled else "degraded"
         return {
-            "status": "ok" if database_ok else "degraded",
+            "status": app_status,
             "version": app.version,
             "provider": cfg.provider,
             "model": cfg.model if cfg.provider in {"gemini", "recorded"} else getattr(provider, "model_name", "mock-deterministic-v1"),
+            "provider_health": provider_health,
+            "ai_enabled": cfg.ai_enabled,
             "database": "ok" if database_ok else "unavailable",
             "retrieval": "hybrid_bm25_e5_optional",
             "embeddings_enabled": cfg.enable_embeddings,
             "budget": {"calls_today": calls, "daily_request_limit": cfg.budget_daily_requests, "estimated_cost_usd": round(cost, 6)},
+            "extraction_cache": extraction_cache.stats(),
         }
 
     @app.get("/api/ui-config")
@@ -142,6 +179,10 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ):
         request_id = request.state.request_id
+        if not cfg.ai_enabled:
+            raise AppError("ai_disabled", "AI-функцію тимчасово вимкнено. Спробуйте пізніше.", 503, False)
+        client_key = request.client.host if request.client else "unknown"
+        rate_limiter.check(client_key)
         if output_language != "uk":
             raise AppError("validation_error", "Мова конспекту першої версії — українська.", 422, False, {"output_language": "Оберіть українську мову."})
         if detail_level not in {"short", "standard", "detailed"}:
@@ -174,7 +215,10 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
 
         document_id, job_id, _ = _new_ids(request_id)
         stored_path = cfg.storage_dir / f"{document_id}{extension}"
-        stored_path.write_bytes(data)
+        try:
+            stored_path.write_bytes(data)
+        except OSError as exc:
+            raise AppError("storage_unavailable", "Не вдалося зберегти файл. Перевірте доступне місце та права на теку storage.", 503, True) from exc
         # Validate the actual document content before queuing any AI work.
         # This makes scanned/empty PDFs fail with an immediate HTTP 422.
         try:
@@ -199,7 +243,8 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
         except Exception:
             stored_path.unlink(missing_ok=True)
             raise
-        background_tasks.add_task(service().run, job_id)
+        background_tasks.add_task(service().run, job_id, bypass_cache=False)
+        log_event(20, "analysis_job_accepted", request_id=request_id, job_id=job_id, stage="queued", status="accepted")
         return AnalyzeAccepted(document_id=document_id, job_id=job_id, status="queued", request_id=request_id, created_at=datetime.fromisoformat(now))
 
     @app.get("/api/v1/jobs/{job_id}", response_model=JobStatus)
@@ -238,7 +283,7 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
         if not job:
             raise AppError("not_found", "Завдання не знайдено.", 404)
         if job["status"] != "completed":
-            raise AppError("result_not_ready", "Редагувати можна лише готовий конспект.", 409)
+            raise AppError("result_not_ready", "Редагувати можна лише готовий конспект.", 409, True)
         current = db.get_summary(job_id)
         if not current:
             raise AppError("result_not_found", "Збережений конспект не знайдено.", 404)
@@ -256,6 +301,10 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
 
     @app.post("/api/v1/jobs/{job_id}/retry", status_code=202)
     async def retry_job(job_id: str, background_tasks: BackgroundTasks, request: Request, body: RetryRequest | None = None):
+        if not cfg.ai_enabled:
+            raise AppError("ai_disabled", "AI-функцію тимчасово вимкнено. Спробуйте пізніше.", 503, False)
+        client_key = request.client.host if request.client else "unknown"
+        rate_limiter.check(client_key)
         original = db.get_job(job_id)
         if not original:
             raise AppError("not_found", "Завдання не знайдено.", 404)
@@ -273,7 +322,8 @@ def create_app(settings_override: Settings | None = None, provider_override: LLM
             "progress": 0, "request_id": request_id, "detail_level": (body.detail_level if body else original["detail_level"]),
             "created_at": now, "updated_at": now,
         })
-        background_tasks.add_task(service().run, new_job_id)
+        background_tasks.add_task(service().run, new_job_id, bypass_cache=True)
+        log_event(20, "analysis_retry_accepted", request_id=request_id, job_id=new_job_id, stage="queued", status="accepted", cached=False)
         return AnalyzeAccepted(document_id=original["document_id"], job_id=new_job_id, status="queued", request_id=request_id, created_at=datetime.fromisoformat(now))
 
     @app.delete("/api/v1/jobs/{job_id}", status_code=202)

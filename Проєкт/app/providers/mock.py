@@ -3,15 +3,34 @@ from __future__ import annotations
 import json
 import re
 import time
+import os
 from pathlib import Path
 
 from app.providers.base import ProviderRequest, ProviderResponse
+from app.core.errors import AppError
 
 
 class MockProvider:
     """Deterministic provider for tests and offline demonstrations; not a real AI model."""
 
     def generate(self, request: ProviderRequest) -> ProviderResponse:
+        failure_kind = os.getenv("MOCK_FAILURE_KIND", "").strip().lower()
+        failure_rate = float(os.getenv("MOCK_FAILURE_RATE", "1") or "1")
+        if failure_kind and failure_rate > 0:
+            import random
+            if random.random() <= min(1.0, failure_rate):
+                if failure_kind == "timeout":
+                    raise AppError("timeout", "Тестовий провайдер імітував таймаут.", 504, True)
+                if failure_kind == "rate_limit":
+                    raise AppError("rate_limit", "Тестовий провайдер імітував обмеження частоти.", 429, True, retry_after=1)
+                if failure_kind == "unavailable":
+                    raise AppError("unavailable", "Тестовий провайдер імітував недоступність.", 503, True)
+                if failure_kind == "auth":
+                    raise AppError("auth", "Тестовий провайдер імітував помилку доступу.", 503, False)
+                if failure_kind in {"invalid_json", "invalid_output"}:
+                    return ProviderResponse(content="{invalid-json", model_name="mock-failure-v1", provider_kind="mock", latency_ms=0)
+                if failure_kind == "bad_request":
+                    raise AppError("bad_request", "Тестовий провайдер відхилив запит.", 502, False)
         started = time.perf_counter()
         chunks = request.chunks[:5]
         sources = [

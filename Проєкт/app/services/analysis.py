@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,9 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.observability import REQUEST_ID, log_event
+from app.reliability.cache import PageExtractionCache
+from app.reliability.gateway import ProviderGateway
 from app.models import SummaryContent, SummaryEnvelope, SourceItem
 from app.providers.base import LLMProvider, ProviderRequest
 from app.providers.gemini import GeminiProvider
@@ -62,14 +66,14 @@ def validate_content(content: SummaryContent, chunks: list[dict[str, Any]]) -> d
     unknown = sorted(set(references) - set(available))
     if unknown:
         preview = ", ".join(unknown[:5])
-        raise AppError("invalid_output", f"Конспект містить посилання на невідомі source_refs: {preview}.", 502, True)
+        raise AppError("invalid_output", f"Конспект містить посилання на невідомі source_refs: {preview}.", 502, False)
 
     # Domain rules: a complete summary needs key points; an incomplete one must say what is missing.
     if content.insufficient_data:
         if not content.missing and not content.warnings:
-            raise AppError("invalid_output", "Для недостатніх даних потрібно заповнити missing або warnings.", 502, True)
+            raise AppError("invalid_output", "Для недостатніх даних потрібно заповнити missing або warnings.", 502, False)
     elif not content.key_points:
-        raise AppError("invalid_output", "У конспекті немає ключових тез і не позначено нестачу даних.", 502, True)
+        raise AppError("invalid_output", "У конспекті немає ключових тез і не позначено нестачу даних.", 502, False)
 
     # Content grounding: every number in a factual statement must occur in its cited source.
     for label, text, refs in evidence_items:
@@ -82,7 +86,7 @@ def validate_content(content: SummaryContent, chunks: list[dict[str, Any]]) -> d
                 "invalid_output",
                 f"У {label} число «{number}» відсутнє у фрагментах, на які є посилання.",
                 502,
-                True,
+                False,
             )
 
     # The UI renders strings as text, but disallow active markup in generated fields too.
@@ -93,7 +97,7 @@ def validate_content(content: SummaryContent, chunks: list[dict[str, Any]]) -> d
     generated_strings.extend(term.term for term in content.terms)
     generated_strings.extend(term.definition for term in content.terms)
     if any("<script" in value.lower() for value in generated_strings):
-        raise AppError("invalid_output", "Результат містить неприпустимий HTML-код.", 502, True)
+        raise AppError("invalid_output", "Результат містить неприпустимий HTML-код.", 502, False)
 
     return {
         "schema": True,
@@ -178,12 +182,23 @@ def _schema_error_feedback(exc: ValidationError) -> str:
 
 
 class AnalysisService:
-    def __init__(self, db: Database, settings: Settings, provider: LLMProvider | None = None):
+    def __init__(
+        self,
+        db: Database,
+        settings: Settings,
+        provider: LLMProvider | None = None,
+        gateway: ProviderGateway | None = None,
+        extraction_cache: PageExtractionCache | None = None,
+    ):
         self.db = db
         self.settings = settings
         self.provider = provider or build_provider(settings)
+        self.gateway = gateway or ProviderGateway(self.provider, settings)
+        self.extraction_cache = extraction_cache or PageExtractionCache(
+            settings.extraction_cache_ttl_seconds, settings.extraction_cache_max_entries
+        )
 
-    def run(self, job_id: str) -> None:
+    def run(self, job_id: str, *, bypass_cache: bool = False) -> None:
         job = self.db.get_job(job_id)
         if not job:
             return
@@ -191,8 +206,17 @@ class AnalysisService:
             self.db.update_job(job_id, status="cancelled", stage="cancelled", progress=100)
             return
         self.db.update_job(job_id, status="processing", stage="Витягування тексту", progress=10)
+        request_context_token = REQUEST_ID.set(job["request_id"])
+        deadline = time.monotonic() + float(self.settings.total_timeout_seconds)
+        active_stage = "extract"
         try:
-            pages, page_count = self._extract(Path(job["stored_path"]), job["extension"])
+            if not self.settings.ai_enabled:
+                raise AppError("ai_disabled", "AI-функцію тимчасово вимкнено адміністратором.", 503, False)
+            active_stage = "extract"
+            stage_started = time.perf_counter()
+            log_event(20, "analysis_stage_started", request_id=job["request_id"], job_id=job_id, stage=active_stage)
+            pages, page_count = self._extract(Path(job["stored_path"]), job["extension"], bypass_cache=bypass_cache)
+            log_event(20, "analysis_stage_completed", request_id=job["request_id"], job_id=job_id, stage=active_stage, status="ok", duration_ms=int((time.perf_counter() - stage_started) * 1000))
             full_text = "\n\n".join(item["text"] for item in pages if item["text"])
             self.db.update_document_stats(job["document_id"], page_count, len(full_text))
             chunks = make_chunks(pages, self.settings.chunk_size, self.settings.chunk_overlap)
@@ -207,6 +231,9 @@ class AnalysisService:
                 return
 
             self.db.update_job(job_id, stage="Пошук релевантних фрагментів", progress=35)
+            active_stage = "retrieval"
+            stage_started = time.perf_counter()
+            log_event(20, "analysis_stage_started", request_id=job["request_id"], job_id=job_id, stage=active_stage)
             query = document_query(full_text, chunks)
             retrieved, retrieval_manifest = hybrid_search(
                 query,
@@ -217,11 +244,15 @@ class AnalysisService:
             )
             if not retrieved:
                 raise AppError("document_unreadable", "Не вдалося знайти текстові фрагменти для аналізу.", 422)
+            log_event(20, "analysis_stage_completed", request_id=job["request_id"], job_id=job_id, stage=active_stage, status="ok", duration_ms=int((time.perf_counter() - stage_started) * 1000), fallback=bool(retrieval_manifest.get("warning")))
             if self.db.is_cancel_requested(job_id):
                 self.db.update_job(job_id, status="cancelled", stage="cancelled", progress=100)
                 return
 
             self.db.update_job(job_id, stage="Формування конспекту", progress=55)
+            active_stage = "context_and_generation"
+            stage_started = time.perf_counter()
+            log_event(20, "analysis_stage_started", request_id=job["request_id"], job_id=job_id, stage=active_stage)
             try:
                 context = assemble_prompt_context(
                     retrieved,
@@ -248,70 +279,39 @@ class AnalysisService:
                 chunks=context.chunks,
                 filename=job["original_name"],
                 detail_level=job["detail_level"],
+                prompt_version=context.version,
+                schema_version="summary-v1",
             )
             provider_response = self._generate(
-                request, context.manifest, retrieval_manifest, context.version, job["request_id"], attempt=1
+                request, context.manifest, retrieval_manifest, context.version, job["request_id"], attempt=1, deadline=deadline
             )
 
-            validation_error: AppError | None = None
-            validated: SummaryContent | None = None
-            checks: dict[str, bool] = {}
-            # Exactly one orchestration retry is allowed after a schema/rule/content validation failure.
-            for attempt in range(2):
-                try:
-                    raw = json.loads(provider_response.content)
-                    raw = normalize_model_output(raw)
-                    validated = SummaryContent.model_validate(raw)
-                    checks = validate_content(validated, context.chunks)
-                    validation_error = None
-                    break
-                except json.JSONDecodeError as exc:
-                    validation_error = AppError(
-                        "invalid_output",
-                        f"Модель повернула некоректний JSON (рядок {exc.lineno}, позиція {exc.colno}).",
-                        502,
-                        True,
-                    )
-                except ValidationError as exc:
-                    validation_error = AppError("invalid_output", _schema_error_feedback(exc), 502, True)
-                except (ValueError, TypeError) as exc:
-                    validation_error = AppError(
-                        "invalid_output", f"Модель повернула неочікуваний формат даних ({type(exc).__name__}).", 502, True
-                    )
-                except AppError as exc:
-                    validation_error = exc
-
-                logger.warning(
-                    "summary_validation_failed request_id=%s attempt=%s reason=%s",
-                    job["request_id"], attempt + 1, validation_error.message,
-                )
-                if attempt == 0:
-                    self.db.update_job(job_id, stage="Повторна перевірка результату", progress=75)
-                    request.messages.append({
-                        "role": "user",
-                        "content": (
-                            "Попередня відповідь не пройшла перевірку. Конкретна причина: "
-                            + validation_error.message
-                            + " Виправ саме цю помилку та поверни повний JSON за тією самою схемою. "
-                            "Використовуй лише наведені джерела й точні source_refs."
-                        ),
-                    })
-                    provider_response = self._generate(
-                        request, context.manifest, retrieval_manifest, context.version,
-                        job["request_id"], attempt=2,
-                    )
-
-            if validation_error or validated is None:
-                logger.warning(
-                    "summary_validation_exhausted request_id=%s last_reason=%s",
-                    job["request_id"], validation_error.message if validation_error else "empty_validated_result",
-                )
+            # Invalid output is not a transient transport failure. PR18 therefore
+            # does not send it through the provider retry loop; the UI can offer
+            # an explicit user-initiated retry as a new job.
+            try:
+                raw = json.loads(provider_response.content)
+                raw = normalize_model_output(raw)
+                validated = SummaryContent.model_validate(raw)
+                checks = validate_content(validated, context.chunks)
+            except json.JSONDecodeError as exc:
                 raise AppError(
                     "invalid_output",
-                    "Не вдалося отримати конспект, що проходить перевірку. Спробуйте повторити аналіз або перевірте документ.",
+                    f"Модель повернула некоректний JSON (рядок {exc.lineno}, позиція {exc.colno}).",
                     502,
                     False,
-                )
+                ) from exc
+            except ValidationError as exc:
+                raise AppError("invalid_output", _schema_error_feedback(exc), 502, False) from exc
+            except (ValueError, TypeError) as exc:
+                raise AppError(
+                    "invalid_output", f"Модель повернула неочікуваний формат даних ({type(exc).__name__}).", 502, False
+                ) from exc
+            except AppError as exc:
+                if exc.kind == "invalid_output":
+                    raise AppError(exc.kind, exc.message, 502, False) from exc
+                raise
+
             if self.db.is_cancel_requested(job_id):
                 self.db.update_job(job_id, status="cancelled", stage="cancelled", progress=100)
                 return
@@ -342,7 +342,7 @@ class AnalysisService:
                 created_at=datetime.now(timezone.utc),
                 version=1,
                 edited=False,
-                provider_kind=provider_response.provider_kind,
+                provider_kind=("degraded" if retrieval_manifest.get("warning") else provider_response.provider_kind),
                 model_name=provider_response.model_name,
                 prompt_version=context.version,
                 checks=checks,
@@ -351,38 +351,58 @@ class AnalysisService:
             )
             # Only validated structured data reaches storage; raw provider text is never persisted.
             self.db.save_summary(job_id, envelope.model_dump(mode="json"), edited=False)
+            log_event(20, "analysis_stage_completed", request_id=job["request_id"], job_id=job_id, stage="validation_and_storage", status="ok", duration_ms=int((time.perf_counter() - stage_started) * 1000), provider=provider_response.provider_kind, model=provider_response.model_name, fallback=bool(retrieval_manifest.get("warning")))
             calls, total_cost = self.db.get_usage()
             self.db.update_job(
                 job_id,
                 status="completed",
                 stage="Завершено",
                 progress=100,
-                provider_kind=provider_response.provider_kind,
+                provider_kind=("degraded" if retrieval_manifest.get("warning") else provider_response.provider_kind),
                 model_name=provider_response.model_name,
             )
-            logger.info(
-                "analysis_completed request_id=%s job_id=%s provider=%s prompt_version=%s calls_today=%s cost_today=%.6f",
-                job["request_id"], job_id, provider_response.provider_kind, context.version, calls, total_cost,
-            )
+            log_event(20, "analysis_completed", request_id=job["request_id"], job_id=job_id, provider=provider_response.provider_kind, model=provider_response.model_name, prompt_version=context.version, calls_today=calls, cost_usd=total_cost)
         except AppError as exc:
             error = {"kind": exc.kind, "message": exc.message, "retryable": exc.retryable, "request_id": job["request_id"]}
             if exc.retry_after:
                 error["retry_after"] = exc.retry_after
             self.db.update_job(job_id, status="failed", stage="Помилка", progress=100, error_json=json.dumps(error, ensure_ascii=False))
-            logger.warning("analysis_failed request_id=%s job_id=%s kind=%s", job["request_id"], job_id, exc.kind)
+            log_event(30, "analysis_stage_failed", request_id=job["request_id"], job_id=job_id, stage=active_stage, kind=exc.kind, status=exc.status_code, retry_after=exc.retry_after)
+            log_event(30, "analysis_failed", request_id=job["request_id"], job_id=job_id, kind=exc.kind, status=exc.status_code, retry_after=exc.retry_after)
         except Exception:
             error = {
-                "kind": "internal_error",
+                "kind": "internal",
                 "message": "Внутрішня помилка під час аналізу документа.",
                 "retryable": False,
                 "request_id": job["request_id"],
             }
             self.db.update_job(job_id, status="failed", stage="Помилка", progress=100, error_json=json.dumps(error, ensure_ascii=False))
-            logger.exception("analysis_internal_error request_id=%s job_id=%s", job["request_id"], job_id)
+            log_event(40, "analysis_stage_failed", request_id=job["request_id"], job_id=job_id, stage=active_stage, kind="internal", status=500)
+            log_event(40, "analysis_internal_error", request_id=job["request_id"], job_id=job_id, kind="internal", exception_type="UnhandledException")
+        finally:
+            REQUEST_ID.reset(request_context_token)
 
-    def _extract(self, path: Path, extension: str):
+    def _extract(self, path: Path, extension: str, *, bypass_cache: bool = False):
         from app.ingestion.extract import extract_pages
-        return extract_pages(path, extension, self.settings)
+        try:
+            file_bytes = path.read_bytes()
+        except OSError as exc:
+            raise AppError("storage_unavailable", "Не вдалося прочитати збережений файл. Завантажте документ повторно.", 503, True) from exc
+        key = self.extraction_cache.make_key(
+            file_bytes, extension,
+            max_pages=self.settings.max_pages,
+            max_text_chars=self.settings.max_text_chars,
+        )
+        if not bypass_cache:
+            cached = self.extraction_cache.get(key)
+            if cached is not None:
+                log_event(20, "extraction_cache_hit", cached=True, cache_key_prefix=key[:12], **self.extraction_cache.stats())
+                return cached
+        result = extract_pages(path, extension, self.settings)
+        self.extraction_cache.set(key, result)
+        event = "extraction_cache_bypass" if bypass_cache else "extraction_cache_miss"
+        log_event(20, event, cached=False, cache_key_prefix=key[:12], **self.extraction_cache.stats())
+        return result
 
     def _generate(
         self,
@@ -393,14 +413,17 @@ class AnalysisService:
         request_id: str,
         *,
         attempt: int,
+        deadline: float,
     ):
-        # Reserve/count every model call before network I/O, including a validation retry.
-        reservation = self.db.reserve_usage_call(
-            self.settings.budget_daily_requests, self.settings.budget_daily_usd,
+        # Reserve/count every actual provider attempt, including transport retries.
+        # Invalid model output is not retried automatically in PR18.
+        response = self.gateway.generate(
+            request,
+            deadline=deadline,
+            before_attempt=lambda: self.db.reserve_usage_call(
+                self.settings.budget_daily_requests, self.settings.budget_daily_usd,
+            ) is not None,
         )
-        if reservation is None:
-            raise AppError("budget", "Досягнуто денного ліміту запитів або витрат на генерацію.", 429, False)
-        response = self.provider.generate(request)
         calls, total_cost = self.db.add_usage_cost(response.cost_usd)
         request_manifest = {
             **context_manifest,

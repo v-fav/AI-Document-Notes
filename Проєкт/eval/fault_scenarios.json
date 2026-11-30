@@ -1,0 +1,185 @@
+{
+  "version": "pr18-fault-scenarios-v2",
+  "scenarios": [
+    {
+      "id": "provider-timeout",
+      "env": {
+        "MOCK_FAILURE_KIND": "timeout",
+        "MOCK_FAILURE_RATE": "1"
+      },
+      "expected": {
+        "kind": "timeout",
+        "status": 504,
+        "retryable": true,
+        "retry_attempts_max": 2,
+        "breaker_counts": true
+      }
+    },
+    {
+      "id": "provider-rate-limit",
+      "env": {
+        "MOCK_FAILURE_KIND": "rate_limit",
+        "MOCK_FAILURE_RATE": "1"
+      },
+      "expected": {
+        "kind": "rate_limit",
+        "status": 429,
+        "retryable": true,
+        "retry_after": true,
+        "breaker_counts": true
+      }
+    },
+    {
+      "id": "provider-unavailable",
+      "env": {
+        "MOCK_FAILURE_KIND": "unavailable",
+        "MOCK_FAILURE_RATE": "1"
+      },
+      "expected": {
+        "kind": "unavailable",
+        "status": 503,
+        "retryable": true,
+        "breaker_counts": true
+      }
+    },
+    {
+      "id": "provider-auth",
+      "env": {
+        "MOCK_FAILURE_KIND": "auth",
+        "MOCK_FAILURE_RATE": "1"
+      },
+      "expected": {
+        "kind": "auth",
+        "status": 503,
+        "retryable": false,
+        "retry_attempts_max": 1,
+        "breaker_counts": false
+      }
+    },
+    {
+      "id": "provider-bad-request",
+      "env": {
+        "MOCK_FAILURE_KIND": "bad_request",
+        "MOCK_FAILURE_RATE": "1"
+      },
+      "expected": {
+        "kind": "bad_request",
+        "status": 502,
+        "retryable": false,
+        "retry_attempts_max": 1,
+        "breaker_counts": false
+      }
+    },
+    {
+      "id": "provider-invalid-json",
+      "env": {
+        "MOCK_FAILURE_KIND": "invalid_json",
+        "MOCK_FAILURE_RATE": "1"
+      },
+      "expected": {
+        "kind": "invalid_output",
+        "status": 502,
+        "retryable": false,
+        "retry_attempts_max": 1,
+        "breaker_counts": false
+      }
+    },
+    {
+      "id": "embedding-unavailable",
+      "env": {
+        "ENABLE_EMBEDDINGS": "true"
+      },
+      "setup": "Run without locally available multilingual-e5-small weights",
+      "expected": {
+        "fallback": "BM25",
+        "result_provenance": "degraded",
+        "warning": true
+      }
+    },
+    {
+      "id": "client-rate-limit",
+      "env": {
+        "CLIENT_RATE_LIMIT_REQUESTS": "1",
+        "CLIENT_RATE_LIMIT_WINDOW_SECONDS": "60"
+      },
+      "expected": {
+        "kind": "client_rate_limit",
+        "status": 429,
+        "retryable": false,
+        "retry_after_header": true
+      }
+    },
+    {
+      "id": "breaker-open",
+      "env": {
+        "MOCK_FAILURE_KIND": "unavailable",
+        "MOCK_FAILURE_RATE": "1",
+        "BREAKER_FAILURE_THRESHOLD": "3"
+      },
+      "expected": {
+        "state_sequence": [
+          "closed",
+          "open",
+          "half_open",
+          "closed"
+        ],
+        "health_contains_breaker": true
+      }
+    },
+    {
+      "id": "ai-switch-off",
+      "env": {
+        "AI_ENABLED": "false"
+      },
+      "expected": {
+        "kind": "ai_disabled",
+        "status": 503,
+        "provider_calls": 0
+      }
+    },
+    {
+      "id": "storage-write-denied",
+      "setup": "Run the test app with storage directory permissions set to read-only",
+      "expected": {
+        "kind": "storage_unavailable",
+        "status": 503,
+        "retryable": true,
+        "provider_calls": 0
+      }
+    },
+    {
+      "id": "sqlite-unavailable",
+      "setup": "Start the app with an invalid/unwritable DATABASE_PATH",
+      "expected": {
+        "health_database": "unavailable",
+        "unexpected_api_error_kind": "internal",
+        "status": 500
+      }
+    },
+    {
+      "id": "worker-interrupted",
+      "setup": "Create a queued/processing job, stop and restart the app",
+      "expected": {
+        "kind": "worker_interrupted",
+        "retryable": true,
+        "request_id": "same-as-job"
+      }
+    },
+    {
+      "id": "cache-content-invalidation",
+      "setup": "Analyze a file, change one byte, and submit it again",
+      "expected": {
+        "cache_hit": false,
+        "cache_key_changes": true
+      }
+    },
+    {
+      "id": "log-rotation",
+      "setup": "Generate enough approved log events to exceed 1 MB",
+      "expected": {
+        "rotated_files_max": 5,
+        "log_path": "logs/app.jsonl"
+      }
+    }
+  ]
+}

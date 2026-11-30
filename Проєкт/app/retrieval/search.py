@@ -5,6 +5,8 @@ import re
 from collections import Counter
 from typing import Any
 
+from app.observability import log_event
+
 STOPWORDS = {
     "або", "але", "для", "його", "яка", "який", "які", "цього", "також", "може", "можуть",
     "після", "перед", "через", "коли", "якщо", "тому", "було", "бути", "вони", "вона", "воно",
@@ -56,12 +58,15 @@ def _semantic_scores(query: str, chunks: list[dict[str, Any]], model_name: str) 
         from sentence_transformers import SentenceTransformer
         import numpy as np
 
-        model = SentenceTransformer(model_name)
+        model = SentenceTransformer(model_name, model_kwargs={"local_files_only": True})
         query_vec = model.encode([f"query: {query}"], normalize_embeddings=True)[0]
         passage_vecs = model.encode([f"passage: {c['text']}" for c in chunks], normalize_embeddings=True)
         sims = np.dot(passage_vecs, query_vec)
         return sorted([(i, float(value)) for i, value in enumerate(sims)], key=lambda x: x[1], reverse=True)
-    except Exception:
+    except Exception as exc:
+        # The optional embedding model may be absent or unavailable. This is a
+        # controlled degradation to lexical BM25, never an ungrounded model answer.
+        log_event(30, "embedding_component_unavailable", stage="retrieval", dependency="local_embeddings", kind="embedding_unavailable", fallback=True, exception_type=type(exc).__name__)
         return None
 
 

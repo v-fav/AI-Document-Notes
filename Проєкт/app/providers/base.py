@@ -16,6 +16,9 @@ class ProviderRequest:
     chunks: list[dict[str, Any]]
     filename: str
     detail_level: str
+    timeout_seconds: float | None = None
+    prompt_version: str | None = None
+    schema_version: str = "summary-v1"
 
 
 @dataclass

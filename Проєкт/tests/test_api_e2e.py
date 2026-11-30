@@ -267,7 +267,7 @@ def test_pdf_over_page_limit_is_rejected_before_job_creation(app_client):
     assert response.json()["error"]["kind"] == "page_limit"
 
 
-def test_retry_attempt_consumes_separate_budget_call(tmp_path):
+def test_invalid_output_does_not_consume_an_automatic_retry(tmp_path):
     from dataclasses import replace
     from fastapi.testclient import TestClient
 
@@ -308,6 +308,7 @@ def test_retry_attempt_consumes_separate_budget_call(tmp_path):
         assert accepted.status_code == 202
         job = client.get(f"/api/v1/jobs/{accepted.json()['job_id']}").json()
         assert job["status"] == "failed"
-        assert job["error"]["kind"] == "budget"
+        assert job["error"]["kind"] == "invalid_output"
+        assert job["error"]["retryable"] is False
         assert provider.calls == 1
         assert app.state.db.get_usage()[0] == 1

@@ -60,7 +60,7 @@ class SummaryEnvelope(StrictModel):
     created_at: datetime
     version: int = 1
     edited: bool = False
-    provider_kind: Literal["main", "fallback", "cache", "mock", "recorded"]
+    provider_kind: Literal["main", "fallback", "cache", "degraded", "mock", "recorded"]
     model_name: str
     prompt_version: str
     checks: dict[str, bool]

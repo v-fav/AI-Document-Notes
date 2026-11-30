@@ -232,10 +232,14 @@ class Database:
         items: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
-            payload = json.loads(item.pop("latest_payload")) if item.get("latest_payload") else None
+
+            raw_payload = item.pop("latest_payload", None)
+            payload = json.loads(raw_payload) if raw_payload else None
+
             item["has_result"] = payload is not None
             item["summary_title"] = (payload or {}).get("content", {}).get("title")
             item["latest_edited"] = bool(item.get("latest_edited"))
+
             items.append(item)
         return items
 
@@ -386,11 +390,16 @@ class Database:
 
     def recover_interrupted_jobs(self) -> int:
         with self.connect() as con:
-            rows = con.execute("SELECT job_id FROM jobs WHERE status IN ('queued','processing')").fetchall()
+            rows = con.execute("SELECT job_id, request_id FROM jobs WHERE status IN ('queued','processing')").fetchall()
             ids = [row["job_id"] for row in rows]
-            for job_id in ids:
+            for row in rows:
                 con.execute(
                     "UPDATE jobs SET status='failed', stage='failed', error_json=?, updated_at=? WHERE job_id=?",
-                    (json.dumps({"kind": "worker_interrupted", "message": "Обробку було перервано після перезапуску сервера.", "retryable": True}), datetime.now(timezone.utc).isoformat(), job_id),
+                    (json.dumps({
+                        "kind": "worker_interrupted",
+                        "message": "Обробку було перервано після перезапуску сервера.",
+                        "retryable": True,
+                        "request_id": row["request_id"],
+                    }, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), row["job_id"]),
                 )
             return len(ids)

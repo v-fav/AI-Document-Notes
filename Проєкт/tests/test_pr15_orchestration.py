@@ -83,45 +83,48 @@ def _create_job(tmp_path: Path, *, daily_limit: int = 10):
     return db, cfg
 
 
-def test_invalid_output_gets_exactly_one_retry_then_only_validated_content_is_saved(tmp_path):
+def test_invalid_output_is_not_automatically_retried_or_saved(tmp_path):
     db, cfg = _create_job(tmp_path)
     provider = SequenceProvider(invalid_attempts=1)
     AnalysisService(db, cfg, provider).run("job_pr15_test")
 
     job = db.get_job("job_pr15_test")
     result = db.get_summary("job_pr15_test")
-    assert provider.calls == 2
-    assert job["status"] == "completed"
-    assert result is not None
-    assert "private_raw_model_response" not in json.dumps(result, ensure_ascii=False)
-    assert result["checks"]["schema"] is True
-    assert result["checks"]["source_refs"] is True
-    assert result["checks"]["content_grounding"] is True
-
-    with db.connect() as con:
-        logs = con.execute("SELECT context_manifest_json FROM provider_logs").fetchall()
-    assert len(logs) == 2
-    manifest = json.loads(logs[0]["context_manifest_json"])
-    assert manifest["layers"]["retrieved_untrusted_data"]["sources"]
-    assert "Текст містить пояснення" not in json.dumps(manifest, ensure_ascii=False)
+    assert provider.calls == 1
+    assert job["status"] == "failed"
+    assert job["error"]["kind"] == "invalid_output"
+    assert job["error"]["retryable"] is False
+    assert result is None
 
 
-def test_second_invalid_output_becomes_controlled_error_without_saving_raw_text(tmp_path):
+def test_repeated_invalid_output_remains_a_controlled_error(tmp_path):
     db, cfg = _create_job(tmp_path)
     provider = SequenceProvider(invalid_attempts=2)
     AnalysisService(db, cfg, provider).run("job_pr15_test")
 
     job = db.get_job("job_pr15_test")
-    assert provider.calls == 2
+    assert provider.calls == 1
     assert job["status"] == "failed"
     assert job["error"]["kind"] == "invalid_output"
     assert db.get_summary("job_pr15_test") is None
 
 
-def test_daily_request_budget_stops_the_validation_retry(tmp_path):
+def test_daily_budget_counts_transport_retries(tmp_path):
+    from app.core.errors import AppError
+    from app.reliability.gateway import ProviderGateway
+
+    class TimeoutProvider:
+        def __init__(self):
+            self.calls = 0
+
+        def generate(self, request):
+            self.calls += 1
+            raise AppError("timeout", "timeout", 504, True)
+
     db, cfg = _create_job(tmp_path, daily_limit=1)
-    provider = SequenceProvider(invalid_attempts=2)
-    AnalysisService(db, cfg, provider).run("job_pr15_test")
+    provider = TimeoutProvider()
+    gateway = ProviderGateway(provider, cfg, sleeper=lambda _: None, random_value=lambda: 0)
+    AnalysisService(db, cfg, provider, gateway=gateway).run("job_pr15_test")
 
     job = db.get_job("job_pr15_test")
     calls, _ = db.get_usage()

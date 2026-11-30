@@ -416,7 +416,7 @@
     const content = result.content;
     ui.summaryTitle.textContent = content.title;
     ui.summaryMeta.textContent = `${result.model_name} · ${new Date(result.created_at).toLocaleString("uk-UA")}`;
-    const providerNames = { main: "Gemini · основна модель", fallback: "Запасна модель", cache: "Кеш", mock: "MOCK · демонстрація", recorded: "RECORDED · записана відповідь" };
+    const providerNames = { main: "Gemini · основна модель", fallback: "Запасна модель", cache: "Кеш", degraded: "Gemini · спрощений пошук BM25", mock: "MOCK · демонстрація", recorded: "RECORDED · записана відповідь" };
     ui.origin.textContent = providerNames[result.provider_kind] || result.provider_kind || "Постачальник не визначений";
     ui.shortSummary.textContent = content.short_summary;
     ui.insufficient.hidden = !content.insufficient_data;

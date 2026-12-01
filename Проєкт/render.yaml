@@ -2,22 +2,18 @@ services:
   - type: web
     name: studynotes-ai
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
     startCommand: python -m app.run
     healthCheckPath: /health
     autoDeployTrigger: "off"
-    disk:
-      name: studynotes-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: APP_ENV
         value: production
       - key: HOST
         value: 0.0.0.0
       - key: DATA_DIR
-        value: /data
+        value: /tmp/studynotes-data
       - key: DEMO_TOKEN
         generateValue: true
       - key: LLM_PROVIDER

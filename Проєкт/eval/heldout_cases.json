@@ -1,0 +1,61 @@
+[
+  {
+    "id": "h01",
+    "kind": "typical",
+    "title": "Відкладений TXT із контрольними положеннями",
+    "about": "Відкладений TXT із контрольними положеннями",
+    "operation": "upload",
+    "filename": "h01-heldout.txt",
+    "fixture": "h01-heldout.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "h02",
+    "kind": "typical",
+    "title": "Відкладений DOCX про оцінювання та ризики",
+    "about": "Відкладений DOCX про оцінювання та ризики",
+    "operation": "upload",
+    "filename": "h02-heldout.docx",
+    "fixture": "h02-heldout.docx",
+    "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "h03",
+    "kind": "edge",
+    "title": "Відкладений PDF із трьома сторінками",
+    "about": "Відкладений PDF із трьома сторінками",
+    "operation": "upload",
+    "filename": "h03-heldout.pdf",
+    "fixture": "h03-heldout.pdf",
+    "mime": "application/pdf",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "h04",
+    "kind": "edge",
+    "title": "Відкладений короткий TXT",
+    "about": "Відкладений короткий TXT",
+    "operation": "upload",
+    "filename": "h04-heldout-short.txt",
+    "fixture": "h04-heldout-short.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "insufficient_data": true
+    }
+  }
+]

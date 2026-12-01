@@ -1,0 +1,14 @@
+# Development and test tools. Install with: python -m pip install -r requirements-dev.txt
+-r requirements.txt
+
+# Pytest and test support
+iniconfig==2.3.0
+packaging==25.0
+pluggy==1.6.0
+Pygments==2.20.0
+pytest==9.0.2
+
+# Browser tests (install Chromium separately with playwright install chromium)
+greenlet==3.5.6
+playwright==1.65.2
+pytest-playwright==0.10.0

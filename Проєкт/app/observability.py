@@ -4,6 +4,7 @@ import contextvars
 import json
 import logging
 import re
+import sys
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -18,6 +19,7 @@ _ALLOWED_FIELDS = {
     "fallback", "input_tokens", "output_tokens", "cost_usd", "dependency",
     "breaker", "retry_after", "calls_today", "failure_count", "cache_key_prefix",
     "cache_entries", "cache_hits", "cache_misses", "total_attempts", "exception_type",
+    "commit", "principal_hash",
 }
 _SAFE_ID = re.compile(r"[^A-Za-z0-9_.:-]")
 
@@ -36,7 +38,10 @@ class AllowlistedJsonFormatter(logging.Formatter):
             if key not in fields:
                 continue
             value = fields[key]
-            if key in {"request_id", "job_id", "stage", "provider", "model", "prompt_version", "schema_version", "kind", "dependency", "breaker", "status", "exception_type"}:
+            if key in {
+                "request_id", "job_id", "stage", "provider", "model", "prompt_version", "schema_version",
+                "kind", "dependency", "breaker", "status", "exception_type", "commit", "principal_hash",
+            }:
                 value = _SAFE_ID.sub("_", str(value))[:160]
             if isinstance(value, (str, int, float, bool)) or value is None:
                 payload[key] = value
@@ -46,22 +51,25 @@ class AllowlistedJsonFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
-def configure_logging(log_dir: Path) -> None:
-    log_dir.mkdir(parents=True, exist_ok=True)
+def configure_logging(log_dir: Path, *, production: bool = False) -> None:
+    """Use stdout in production; keep a rotating local file only in development."""
     logger = logging.getLogger("ai_document_notes")
     logger.setLevel(logging.INFO)
     logger.propagate = False
     if getattr(logger, "_pr18_configured", False):
+        # create_app may be constructed several times by tests. Do not add duplicate handlers.
         return
     formatter = AllowlistedJsonFormatter()
-    file_handler = RotatingFileHandler(
-        log_dir / "app.jsonl", maxBytes=1_000_000, backupCount=5, encoding="utf-8"
-    )
-    file_handler.setFormatter(formatter)
-    console_handler = logging.StreamHandler()
+    console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
     logger.addHandler(console_handler)
+    if not production:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        file_handler = RotatingFileHandler(
+            log_dir / "app.jsonl", maxBytes=1_000_000, backupCount=5, encoding="utf-8"
+        )
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
     logger._pr18_configured = True  # type: ignore[attr-defined]
 
 

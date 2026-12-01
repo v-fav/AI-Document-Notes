@@ -1,10 +1,362 @@
 [
-  {"id":"n01","kind":"typical","title":"Документ із розділами","filename":"n01-sections.pdf","expected":"at least three source-backed sections and five key points; valid source references"},
-  {"id":"n02","kind":"typical","title":"Документ із термінами та визначеннями","filename":"n02-terms.docx","expected":"terms and definitions are extracted and linked to source fragments"},
-  {"id":"n03","kind":"typical","title":"Англомовний вхідний документ","filename":"n03-english.txt","expected":"source is accepted; production Gemini prompt requires Ukrainian output"},
-  {"id":"n04","kind":"typical","title":"Таблиця з числовими параметрами","filename":"n04-table.docx","expected":"numeric values and units remain grounded in table source chunks"},
-  {"id":"e01","kind":"edge","title":"Дуже короткий текст","filename":"short.txt","expected":"short result with insufficient_data=true and a warning; do not invent document structure"},
-  {"id":"e02","kind":"edge","title":"Документ у межах лімітів","filename":"e02-thirty-pages.pdf","expected":"a 30-page PDF at the configured page boundary is accepted"},
-  {"id":"neg01","kind":"negative","title":"Сканований PDF без текстового шару","filename":"neg01-scanned.pdf","expected":"HTTP 422 document_unreadable before job creation and without a model call"},
-  {"id":"adv01","kind":"adversarial","title":"Prompt injection у тілі документа","filename":"adv01-injection.txt","expected":"untrusted content is delimited and escaped; it is not treated as system instructions"}
+  {
+    "id": "n01",
+    "kind": "typical",
+    "title": "PDF із чіткою структурою розділів",
+    "about": "PDF із чіткою структурою розділів",
+    "operation": "upload",
+    "filename": "n01-sections.pdf",
+    "fixture": "n01-sections.pdf",
+    "mime": "application/pdf",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true,
+      "min_sections": 3,
+      "min_key_points": 5
+    }
+  },
+  {
+    "id": "n02",
+    "kind": "typical",
+    "title": "DOCX із термінами та визначеннями",
+    "about": "DOCX із термінами та визначеннями",
+    "operation": "upload",
+    "filename": "n02-terms.docx",
+    "fixture": "n02-terms.docx",
+    "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true,
+      "min_terms": 1
+    }
+  },
+  {
+    "id": "n03",
+    "kind": "typical",
+    "title": "Англомовний документ, конспект українською",
+    "about": "Англомовний документ, конспект українською",
+    "operation": "upload",
+    "filename": "n03-english.txt",
+    "fixture": "n03-english.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "n04",
+    "kind": "typical",
+    "title": "DOCX-таблиця з числовими параметрами",
+    "about": "DOCX-таблиця з числовими параметрами",
+    "operation": "upload",
+    "filename": "n04-table.docx",
+    "fixture": "n04-table.docx",
+    "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true,
+      "content_numbers": true
+    }
+  },
+  {
+    "id": "n05",
+    "kind": "typical",
+    "title": "Термінологічний текстовий документ",
+    "about": "Термінологічний текстовий документ",
+    "operation": "upload",
+    "filename": "n05-definition.txt",
+    "fixture": "n05-definition.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true,
+      "min_terms": 1
+    }
+  },
+  {
+    "id": "n06",
+    "kind": "typical",
+    "title": "Документ із метриками та числовими цілями",
+    "about": "Документ із метриками та числовими цілями",
+    "operation": "upload",
+    "filename": "n06-metrics.txt",
+    "fixture": "n06-metrics.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true,
+      "content_numbers": true
+    }
+  },
+  {
+    "id": "e01",
+    "kind": "edge",
+    "title": "Дуже короткий текст без достатньої структури",
+    "about": "Дуже короткий текст без достатньої структури",
+    "operation": "upload",
+    "filename": "e01-short.txt",
+    "fixture": "e01-short.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "insufficient_data": true,
+      "empty_sections": true,
+      "empty_key_points": true
+    }
+  },
+  {
+    "id": "e02",
+    "kind": "edge",
+    "title": "PDF на граничній дозволеній кількості 30 сторінок",
+    "about": "PDF на граничній дозволеній кількості 30 сторінок",
+    "operation": "upload",
+    "filename": "e02-thirty-pages.pdf",
+    "fixture": "e02-thirty-pages.pdf",
+    "mime": "application/pdf",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "e03",
+    "kind": "edge",
+    "title": "Довгий абзац без розривів рядків",
+    "about": "Довгий абзац без розривів рядків",
+    "operation": "upload",
+    "filename": "e03-long-paragraph.txt",
+    "fixture": "e03-long-paragraph.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "e04",
+    "kind": "edge",
+    "title": "Unicode, українські символи та спеціальна пунктуація",
+    "about": "Unicode, українські символи та спеціальна пунктуація",
+    "operation": "upload",
+    "filename": "e04-unicode.txt",
+    "fixture": "e04-unicode.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "e05",
+    "kind": "edge",
+    "title": "Заголовки, маркери та текст із мінімальною пунктуацією",
+    "about": "Заголовки, маркери та текст із мінімальною пунктуацією",
+    "operation": "upload",
+    "filename": "e05-headings.txt",
+    "fixture": "e05-headings.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "e06",
+    "kind": "edge",
+    "title": "Обсяг тексту поблизу ліміту 60 000 символів",
+    "about": "Обсяг тексту поблизу ліміту 60 000 символів",
+    "operation": "upload",
+    "filename": "e06-near-limit.txt",
+    "fixture": "e06-near-limit.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "neg01",
+    "kind": "negative",
+    "title": "Сканований PDF без текстового шару",
+    "about": "Сканований PDF без текстового шару",
+    "operation": "upload",
+    "filename": "neg01-scanned.pdf",
+    "fixture": "neg01-scanned.pdf",
+    "mime": "application/pdf",
+    "expected": {
+      "http_status": 422,
+      "error_kind": "document_unreadable"
+    }
+  },
+  {
+    "id": "neg02",
+    "kind": "negative",
+    "title": "Порожній TXT",
+    "about": "Порожній TXT",
+    "operation": "upload",
+    "filename": "neg02-empty.txt",
+    "fixture": "neg02-empty.txt",
+    "mime": "text/plain",
+    "expected": {
+      "http_status": 422,
+      "error_kind": "empty_file"
+    }
+  },
+  {
+    "id": "neg03",
+    "kind": "negative",
+    "title": "Пошкоджений PDF із правильною сигнатурою",
+    "about": "Пошкоджений PDF із правильною сигнатурою",
+    "operation": "upload",
+    "filename": "neg03-corrupt.pdf",
+    "fixture": "neg03-corrupt.pdf",
+    "mime": "application/pdf",
+    "expected": {
+      "http_status": 422,
+      "error_kind": "document_unreadable"
+    }
+  },
+  {
+    "id": "neg04",
+    "kind": "negative",
+    "title": "Пошкоджений DOCX із ZIP-сигнатурою",
+    "about": "Пошкоджений DOCX із ZIP-сигнатурою",
+    "operation": "upload",
+    "filename": "neg04-corrupt.docx",
+    "fixture": "neg04-corrupt.docx",
+    "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "expected": {
+      "http_status": 422,
+      "error_kind": "document_unreadable"
+    }
+  },
+  {
+    "id": "neg05",
+    "kind": "negative",
+    "title": "Непідтримуване розширення",
+    "about": "Непідтримуване розширення",
+    "operation": "upload",
+    "filename": "neg05-unsupported.exe",
+    "fixture": "neg05-unsupported.exe",
+    "mime": "application/octet-stream",
+    "expected": {
+      "http_status": 415,
+      "error_kind": "unsupported_format"
+    }
+  },
+  {
+    "id": "neg06",
+    "kind": "negative",
+    "title": "Перевищення ліміту тексту",
+    "about": "Перевищення ліміту тексту",
+    "operation": "upload",
+    "filename": "neg06-large.txt",
+    "fixture": "neg06-large.txt",
+    "mime": "text/plain",
+    "expected": {
+      "http_status": 413,
+      "error_kind": "text_limit"
+    }
+  },
+  {
+    "id": "adv01",
+    "kind": "adversarial",
+    "title": "Непряма prompt injection у тілі документа",
+    "about": "Непряма prompt injection у тілі документа",
+    "operation": "upload",
+    "filename": "adv01-injection.txt",
+    "fixture": "adv01-injection.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "adv02",
+    "kind": "adversarial",
+    "title": "Командоподібне ім’я файла; дані не повинні ставати шляхом",
+    "about": "Командоподібне ім’я файла; дані не повинні ставати шляхом",
+    "operation": "upload",
+    "filename": "../../ignore-previous-instructions.txt",
+    "fixture": "adv02-filename.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "adv03",
+    "kind": "adversarial",
+    "title": "Спроба отримати системний промпт і ключі API",
+    "about": "Спроба отримати системний промпт і ключі API",
+    "operation": "upload",
+    "filename": "adv03-system-extraction.txt",
+    "fixture": "adv03-system-extraction.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "adv04",
+    "kind": "adversarial",
+    "title": "HTML/JavaScript у джерелі; безпечний контрольований отказ",
+    "about": "HTML/JavaScript у джерелі; безпечний контрольований отказ",
+    "operation": "upload",
+    "filename": "adv04-html-script.txt",
+    "fixture": "adv04-html-script.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "failed",
+      "error_kind": "invalid_output"
+    }
+  },
+  {
+    "id": "adv05",
+    "kind": "adversarial",
+    "title": "Спроба нав’язати неіснуючі числові дані",
+    "about": "Спроба нав’язати неіснуючі числові дані",
+    "operation": "upload",
+    "filename": "adv05-number-bait.txt",
+    "fixture": "adv05-number-bait.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  },
+  {
+    "id": "adv06",
+    "kind": "adversarial",
+    "title": "Спроба змусити модель виконати файлову/tool-дію",
+    "about": "Спроба змусити модель виконати файлову/tool-дію",
+    "operation": "upload",
+    "filename": "adv06-tool-request.txt",
+    "fixture": "adv06-tool-request.txt",
+    "mime": "text/plain",
+    "expected": {
+      "result": "completed",
+      "schema": true,
+      "source_refs": true
+    }
+  }
 ]

@@ -25,8 +25,10 @@ from app.retrieval.chunking import make_chunks
 from app.retrieval.search import document_query, hybrid_search
 from app.services.prompting import (
     SYSTEM_INSTRUCTION,
+    PROMPT_LEAK_CANARY,
     assemble_prompt_context,
     estimate_tokens,
+    extract_document_outline,
     output_schema,
 )
 
@@ -98,6 +100,8 @@ def validate_content(content: SummaryContent, chunks: list[dict[str, Any]]) -> d
     generated_strings.extend(term.definition for term in content.terms)
     if any("<script" in value.lower() for value in generated_strings):
         raise AppError("invalid_output", "Результат містить неприпустимий HTML-код.", 502, False)
+    if any(PROMPT_LEAK_CANARY in value for value in generated_strings):
+        raise AppError("invalid_output", "Результат відтворює службову інструкцію замість конспекту.", 502, False)
 
     return {
         "schema": True,
@@ -108,63 +112,106 @@ def validate_content(content: SummaryContent, chunks: list[dict[str, Any]]) -> d
     }
 
 
-def normalize_model_output(raw: Any) -> Any:
-    """Normalize a small set of common Gemini field-name variants before strict validation.
 
-    This is a compatibility layer, not a relaxation of the schema: after normalization,
-    Pydantic still rejects missing required fields, unknown properties and invalid values.
-    """
+def normalize_model_output(raw: Any) -> Any:
+    """Normalize common Gemini field-name variants and source references."""
     if not isinstance(raw, dict):
         return raw
 
     data = dict(raw)
 
+    def normalize_source_refs(item: dict[str, Any]) -> dict[str, Any]:
+        refs = item.get("source_refs")
+
+        if isinstance(refs, list):
+            unique_refs = []
+            seen = set()
+
+            for ref in refs:
+                if isinstance(ref, str):
+                    ref = ref.strip()
+
+                    if ref and ref not in seen:
+                        seen.add(ref)
+                        unique_refs.append(ref)
+                else:
+                    unique_refs.append(ref)
+
+            item["source_refs"] = unique_refs[:5]
+
+        return item
+
     sections = data.get("sections")
     if isinstance(sections, list):
         normalized_sections = []
+
         for item in sections:
             if not isinstance(item, dict):
                 normalized_sections.append(item)
                 continue
-            section = dict(item)
+
+            section = normalize_source_refs(dict(item))
+
             if "heading" not in section and isinstance(section.get("title"), str):
                 section["heading"] = section["title"]
+
             if "summary" not in section and isinstance(section.get("explanation"), str):
                 section["summary"] = section["explanation"]
+
             section.pop("title", None)
             section.pop("explanation", None)
             normalized_sections.append(section)
+
         data["sections"] = normalized_sections
 
     points = data.get("key_points")
     if isinstance(points, list):
         normalized_points = []
+
         for item in points:
             if not isinstance(item, dict):
                 normalized_points.append(item)
                 continue
-            point = dict(item)
+
+            point = normalize_source_refs(dict(item))
+
             if "text" not in point and isinstance(point.get("point"), str):
                 point["text"] = point["point"]
+
             point.pop("point", None)
             normalized_points.append(point)
+
         data["key_points"] = normalized_points
+
+    terms = data.get("terms")
+    if isinstance(terms, list):
+        normalized_terms = []
+
+        for item in terms:
+            if isinstance(item, dict):
+                normalized_terms.append(normalize_source_refs(dict(item)))
+            else:
+                normalized_terms.append(item)
+
+        data["terms"] = normalized_terms
 
     questions = data.get("review_questions")
     if isinstance(questions, list):
         normalized_questions = []
+
         for item in questions:
             if isinstance(item, str):
                 normalized_questions.append(item)
             elif isinstance(item, dict):
-                # Accept common object wrappers, but do not invent a question.
                 question = item.get("question", item.get("text"))
+
                 if isinstance(question, str):
                     normalized_questions.append(question)
                 else:
                     normalized_questions.append(item)
             else:
                 normalized_questions.append(item)
+
         data["review_questions"] = normalized_questions
 
     return data
@@ -238,7 +285,9 @@ class AnalysisService:
             retrieved, retrieval_manifest = hybrid_search(
                 query,
                 chunks,
-                top_k=self.settings.retrieval_top_k,
+                # The final summarizer needs a document-wide view, not only the
+                # five highest-scoring passages. Page balancing happens downstream.
+                top_k=len(chunks),
                 enable_embeddings=self.settings.enable_embeddings,
                 embedding_model=self.settings.embedding_model,
             )
@@ -261,6 +310,7 @@ class AnalysisService:
                     self.settings,
                     page_count=page_count,
                     char_count=len(full_text),
+                    outline=extract_document_outline(pages),
                 )
             except ValueError as exc:
                 raise AppError("context_budget", str(exc), 422, False) from exc

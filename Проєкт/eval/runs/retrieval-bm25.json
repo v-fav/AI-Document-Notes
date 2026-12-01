@@ -1,0 +1,52 @@
+{
+  "method": "BM25 only; phrase-level relevance proxy; manually inspect labels before treating as benchmark",
+  "top_k": 5,
+  "examples": [
+    {
+      "id": "r01",
+      "gold_phrases": 3,
+      "retrieved_gold": 3,
+      "recall_at_5": 1.0,
+      "missing": []
+    },
+    {
+      "id": "r02",
+      "gold_phrases": 1,
+      "retrieved_gold": 1,
+      "recall_at_5": 1.0,
+      "missing": []
+    },
+    {
+      "id": "r03",
+      "gold_phrases": 3,
+      "retrieved_gold": 3,
+      "recall_at_5": 1.0,
+      "missing": []
+    },
+    {
+      "id": "r04",
+      "gold_phrases": 3,
+      "retrieved_gold": 3,
+      "recall_at_5": 1.0,
+      "missing": []
+    },
+    {
+      "id": "r05",
+      "gold_phrases": 3,
+      "retrieved_gold": 3,
+      "recall_at_5": 1.0,
+      "missing": []
+    },
+    {
+      "id": "r06",
+      "gold_phrases": 3,
+      "retrieved_gold": 3,
+      "recall_at_5": 1.0,
+      "missing": []
+    }
+  ],
+  "macro_recall_at_5": 1.0,
+  "target": 0.85,
+  "target_met": true,
+  "label_count": 6
+}

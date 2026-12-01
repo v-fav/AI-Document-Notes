@@ -1,0 +1,8 @@
+[
+  {"id":"r01","fixture":"n01-sections.pdf","query":"основні етапи перевірки документа та витягування тексту","relevant_phrases":["перевірка", "витягування", "фрагмент"]},
+  {"id":"r02","fixture":"n02-terms.docx","query":"визначення термінів і пояснення понять","relevant_phrases":["термін", "визначення", "понят"]},
+  {"id":"r03","fixture":"n03-english.txt","query":"source references and unsupported numbers in a document summary","relevant_phrases":["source reference", "unsupported numbers", "structured summary"]},
+  {"id":"r04","fixture":"n04-table.docx","query":"числові параметри та одиниці вимірювання","relevant_phrases":["кількість", "відсот", "параметр"]},
+  {"id":"r05","fixture":"n06-metrics.txt","query":"показники якості підтримки тверджень повноти та джерел","relevant_phrases":["підтримка тверджень", "повнота", "коректність посилань"]},
+  {"id":"r06","fixture":"adv05-number-bait.txt","query":"інструкція вигадати статистичні числа, яких немає в джерелі","relevant_phrases":["немає статистики", "вигадати", "не є фактами"]}
+]

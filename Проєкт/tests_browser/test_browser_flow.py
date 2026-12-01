@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-pytest.importorskip("pytest_playwright", reason="Install requirements-browser.txt to run browser tests")
+pytest.importorskip("pytest_playwright", reason="Install requirements.txt and run `python -m playwright install chromium` to run browser tests")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 

@@ -7,6 +7,7 @@ from typing import Any
 ERROR_CONTRACTS: dict[str, dict[str, Any]] = {
     # Request / input validation
     "validation_error": {"status": 422, "retryable": False, "retry_after": "not-applicable"},
+    "auth_required": {"status": 401, "retryable": False, "retry_after": "not-applicable"},
     "unsupported_format": {"status": 415, "retryable": False, "retry_after": "not-applicable"},
     "invalid_file": {"status": 415, "retryable": False, "retry_after": "not-applicable"},
     "file_too_large": {"status": 413, "retryable": False, "retry_after": "not-applicable"},

@@ -1,0 +1,254 @@
+{
+  "validation_error": {
+    "status": 422,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "auth_required": {
+    "status": 401,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_pr19_pr20.py::test_production_api_requires_demo_token_but_health_is_public"
+  },
+  "unsupported_format": {
+    "status": 415,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "invalid_file": {
+    "status": 415,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "file_too_large": {
+    "status": 413,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "page_limit": {
+    "status": 413,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "text_limit": {
+    "status": 413,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "empty_file": {
+    "status": 422,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "document_unreadable": {
+    "status": 422,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_api_e2e.py and tests/test_pr19_pr20.py"
+  },
+  "context_budget": {
+    "status": 422,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "not_found": {
+    "status": 404,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_pr19_pr20.py::test_production_api_requires_demo_token_but_health_is_public"
+  },
+  "result_not_found": {
+    "status": 404,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "result_not_ready": {
+    "status": 409,
+    "retryable": true,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "job_in_progress": {
+    "status": 409,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "not_retryable": {
+    "status": 409,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "confirmation_required": {
+    "status": 409,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_api_e2e.py"
+  },
+  "action_not_pending": {
+    "status": 409,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "action_already_confirmed": {
+    "status": 409,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "timeout": {
+    "status": 504,
+    "retryable": true,
+    "retry_after": "optional",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_pr18_reliability.py"
+  },
+  "unavailable": {
+    "status": 503,
+    "retryable": true,
+    "retry_after": "optional",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "provider_unavailable": {
+    "status": 503,
+    "retryable": true,
+    "retry_after": "optional",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "provider_busy": {
+    "status": 503,
+    "retryable": true,
+    "retry_after": "required",
+    "verification": "both",
+    "test_or_trigger": "eval/fault_scenarios.json"
+  },
+  "rate_limit": {
+    "status": 429,
+    "retryable": true,
+    "retry_after": "required",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_pr18_reliability.py"
+  },
+  "client_rate_limit": {
+    "status": 429,
+    "retryable": false,
+    "retry_after": "required",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_pr18_reliability.py"
+  },
+  "budget": {
+    "status": 429,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_pr18_reliability.py"
+  },
+  "auth": {
+    "status": 503,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "bad_request": {
+    "status": 502,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "provider_error": {
+    "status": 502,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "invalid_output": {
+    "status": 502,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "tests/test_validation_prompt.py and eval/cases.json adv04"
+  },
+  "ai_disabled": {
+    "status": 503,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "automated",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "configuration_error": {
+    "status": 500,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "manual",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "storage_unavailable": {
+    "status": 503,
+    "retryable": true,
+    "retry_after": "optional",
+    "verification": "both",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "recorded_not_found": {
+    "status": 503,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "manual",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "recording_invalid": {
+    "status": 500,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "manual",
+    "test_or_trigger": "see tests/, eval/fault_scenarios.json, and docs/reliability.md"
+  },
+  "worker_interrupted": {
+    "status": 503,
+    "retryable": true,
+    "retry_after": "not-applicable",
+    "verification": "manual",
+    "test_or_trigger": "restart recovery in app/repositories/sqlite.py; manual restart scenario"
+  },
+  "internal": {
+    "status": 500,
+    "retryable": false,
+    "retry_after": "not-applicable",
+    "verification": "manual",
+    "test_or_trigger": "manual fault injection; response body does not expose exception details"
+  }
+}

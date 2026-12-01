@@ -16,6 +16,7 @@
     terms: $("termsList"), termsBlock: $("termsBlock"), questions: $("questionsList"),
     questionsBlock: $("questionsBlock"), sources: $("sourcesList"), checks: $("checksBlock"),
     warnings: $("warningsBlock"), version: $("versionInfo"), saved: $("savedStatus"),
+    resultStats: $("resultStats"), detailHelp: $("detailHelp"),
     edit: $("editButton"), newVariant: $("newVariantButton"), download: $("downloadButton"),
     delete: $("deleteButton"), editor: $("editorPanel"), editTitle: $("editTitle"),
     editOverview: $("editOverview"), editPoints: $("editPoints"), saveEdit: $("saveEditButton"),
@@ -26,8 +27,10 @@
 
   const state = {
     config: null,
+    demoToken: null,
     currentJob: null,
     currentResult: null,
+    sourceByRef: new Map(),
     polling: false,
     pollTimer: null,
     submitting: false,
@@ -86,9 +89,23 @@
   }
 
   async function api(url, options = {}) {
+    const requestOptions = { ...options, headers: { ...(options.headers || {}) } };
+    if (url.startsWith("/api/v1/") && state.config?.requires_auth) {
+      if (!state.demoToken) {
+        const entered = window.prompt("Ця демонстраційна версія захищена кодом доступу. Введіть DEMO_TOKEN:");
+        if (!entered) {
+          const authError = new Error("Для роботи з документами потрібен код доступу.");
+          authError.kind = "auth_required";
+          authError.status = 401;
+          throw authError;
+        }
+        state.demoToken = entered.trim();
+      }
+      requestOptions.headers["X-Demo-Token"] = state.demoToken;
+    }
     let response;
     try {
-      response = await fetch(url, options);
+      response = await fetch(url, requestOptions);
     } catch (error) {
       if (error instanceof TypeError) {
         const connectionError = new Error("Не вдалося з’єднатися із сервером застосунку. Перевірте, чи запущено сервер.");
@@ -100,6 +117,14 @@
     const contentType = response.headers.get("content-type") || "";
     const payload = contentType.includes("application/json") ? await response.json() : null;
     if (!response.ok) {
+      if (response.status === 401 && payload?.error?.kind === "auth_required" && url.startsWith("/api/v1/") && state.config?.requires_auth) {
+        state.demoToken = null;
+        const entered = window.prompt("Код доступу не прийнято. Введіть DEMO_TOKEN ще раз:");
+        if (entered?.trim()) {
+          state.demoToken = entered.trim();
+          return api(url, { ...options, headers: { ...(options.headers || {}), "X-Demo-Token": state.demoToken } });
+        }
+      }
       const err = new Error(payload?.error?.message || `Помилка сервера (${response.status}).`);
       err.kind = payload?.error?.kind || "unknown";
       err.payload = payload?.error || {};
@@ -143,6 +168,15 @@
       : ((config.detail_levels || []).includes("standard") ? "standard" : (config.detail_levels || [])[0] || "");
     ui.file.accept = (config.accepted_extensions || []).join(",");
     updateFilePreview();
+  }
+
+  function updateDetailHelp() {
+    const descriptions = {
+      short: "Стислий варіант: головна логіка, найважливіші тези й базові терміни.",
+      standard: "Оптимальний для навчання: усі основні розділи, змістовні пояснення, тези, терміни та запитання.",
+      detailed: "Максимум деталей: ширше пояснення понять, прикладів, порівнянь і зв’язків між темами.",
+    };
+    if (ui.detailHelp) ui.detailHelp.textContent = descriptions[ui.detail.value] || descriptions.standard;
   }
 
   function statusLabel(status) {
@@ -390,12 +424,25 @@
     }
   }
 
+  function formatSourcePages(refs) {
+    const pages = [...new Set((refs || []).map((ref) => state.sourceByRef.get(ref)?.page).filter((page) => Number.isInteger(page)))];
+    return pages.length ? pages.map((page) => `стор. ${page}`).join(", ") : "фрагмент першоджерела";
+  }
+
   function addSourceChips(parent, refs) {
     if (!refs?.length) return;
     const chips = node("div", "source-chips");
+    const seen = new Set();
     refs.forEach((ref) => {
-      const button = node("button", "source-chip", ref);
+      const source = state.sourceByRef.get(ref);
+      const page = source?.page;
+      const label = Number.isInteger(page) ? `Стор. ${page}` : "Джерело";
+      // Several chunk IDs may point to the same page; one readable chip is enough.
+      if (seen.has(label)) return;
+      seen.add(label);
+      const button = node("button", "source-chip", label);
       button.type = "button";
+      button.title = source?.excerpt ? `Перейти до фрагмента: ${source.excerpt.slice(0, 180)}` : "Перейти до джерела";
       button.addEventListener("click", () => {
         const target = document.getElementById(`source-${CSS.escape(ref)}`);
         if (target) {
@@ -414,11 +461,27 @@
     showPanel("result");
     $("statusCard").setAttribute("aria-busy", "false");
     const content = result.content;
+    state.sourceByRef = new Map((result.sources || []).map((source) => [source.source_ref, source]));
     ui.summaryTitle.textContent = content.title;
     ui.summaryMeta.textContent = `${result.model_name} · ${new Date(result.created_at).toLocaleString("uk-UA")}`;
     const providerNames = { main: "Gemini · основна модель", fallback: "Запасна модель", cache: "Кеш", degraded: "Gemini · спрощений пошук BM25", mock: "MOCK · демонстрація", recorded: "RECORDED · записана відповідь" };
     ui.origin.textContent = providerNames[result.provider_kind] || result.provider_kind || "Постачальник не визначений";
     ui.shortSummary.textContent = content.short_summary;
+    if (ui.resultStats) {
+      ui.resultStats.replaceChildren();
+      const pageCount = new Set((result.sources || []).map((source) => source.page).filter(Number.isInteger)).size;
+      const stats = [
+        [`${content.sections?.length || 0}`, "тем"],
+        [`${content.key_points?.length || 0}`, "тез"],
+        [`${content.terms?.length || 0}`, "термінів"],
+        [pageCount ? `${pageCount}` : `${result.sources?.length || 0}`, pageCount ? "сторінок джерела" : "фрагментів"],
+      ];
+      stats.forEach(([value, label]) => {
+        const item = node("span", "result-stat");
+        item.append(node("strong", "", value), document.createTextNode(` ${label}`));
+        ui.resultStats.append(item);
+      });
+    }
     ui.insufficient.hidden = !content.insufficient_data;
     ui.insufficient.textContent = content.insufficient_data ? `Даних не вистачає для повного конспекту. Бракує: ${(content.missing || []).join("; ") || "додаткових відомостей із документа"}` : "";
 
@@ -454,10 +517,12 @@
     (content.review_questions || []).forEach((question) => ui.questions.append(node("li", "", question)));
 
     ui.sources.replaceChildren();
-    (result.sources || []).forEach((source) => {
+    (result.sources || []).forEach((source, index) => {
       const details = node("details", "source-item");
       details.id = `source-${source.source_ref}`;
-      const summary = node("summary", "", `${source.source_ref}${source.page ? ` · сторінка ${source.page}` : " · позиція в документі"}`);
+      details.dataset.sourceRef = source.source_ref;
+      const readableName = Number.isInteger(source.page) ? `Сторінка ${source.page}` : `Фрагмент ${index + 1}`;
+      const summary = node("summary", "", `${readableName} · уривок ${String(index + 1).padStart(2, "0")}`);
       details.append(summary);
       details.append(node("p", "", source.excerpt));
       ui.sources.append(details);
@@ -574,7 +639,6 @@
       const acceptedEdits = window.confirm(
         "Поточний конспект відредаговано. Створення нового варіанта не видалить ці зміни: вони залишаться в історії попереднього завдання. Продовжити?",
       );
-      button.setAttribute("aria-pressed", String(Number(version.version) === Number(state.currentResult?.version)));
       if (!acceptedEdits) return;
     }
     const oldJobId = state.currentResult.job_id;
@@ -595,15 +659,15 @@
     const r = state.currentResult;
     const c = r.content;
     const lines = [`# ${c.title}`, "", c.short_summary, "", "## Тематичні розділи", ""];
-    (c.sections || []).forEach((s) => lines.push(`### ${s.heading}`, s.summary, `Джерела: ${s.source_refs.join(", ")}`, ""));
+    (c.sections || []).forEach((s) => lines.push(`### ${s.heading}`, s.summary, `Джерела: ${formatSourcePages(s.source_refs)}`, ""));
     lines.push("## Ключові тези", "");
-    (c.key_points || []).forEach((p) => lines.push(`- ${p.text} [${p.source_refs.join(", ")}]`));
+    (c.key_points || []).forEach((p) => lines.push(`- ${p.text} [${formatSourcePages(p.source_refs)}]`));
     lines.push("", "## Терміни", "");
-    (c.terms || []).forEach((t) => lines.push(`- **${t.term}** — ${t.definition} [${t.source_refs.join(", ")}]`));
+    (c.terms || []).forEach((t) => lines.push(`- **${t.term}** — ${t.definition} [${formatSourcePages(t.source_refs)}]`));
     lines.push("", "## Запитання для самоперевірки", "");
     (c.review_questions || []).forEach((q) => lines.push(`- ${q}`));
     lines.push("", "## Джерела", "");
-    (r.sources || []).forEach((s) => lines.push(`- ${s.source_ref}${s.page ? `, сторінка ${s.page}` : ""}: ${s.excerpt}`));
+    (r.sources || []).forEach((s, index) => lines.push(`- ${Number.isInteger(s.page) ? `Сторінка ${s.page}` : `Фрагмент ${index + 1}`}: ${s.excerpt}`));
     const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = node("a");
@@ -708,7 +772,7 @@
 
   ui.form.addEventListener("submit", submitDocument);
   ui.file.addEventListener("change", updateFilePreview);
-  ui.detail.addEventListener("change", () => setDetailError(""));
+  ui.detail.addEventListener("change", () => { setDetailError(""); updateDetailHelp(); });
   ui.drop.addEventListener("dragover", (event) => { event.preventDefault(); ui.drop.classList.add("dragover"); });
   ui.drop.addEventListener("dragleave", () => ui.drop.classList.remove("dragover"));
   ui.drop.addEventListener("drop", (event) => {
@@ -733,5 +797,6 @@
   ui.copyRequest.addEventListener("click", () => navigator.clipboard?.writeText(state.currentJob?.request_id || "").then(() => toast("ID запиту скопійовано.")));
   $("copyErrorId").addEventListener("click", () => navigator.clipboard?.writeText(ui.errorId.textContent).then(() => toast("ID запиту скопійовано.")));
   updateFilePreview();
+  updateDetailHelp();
   init();
 })();

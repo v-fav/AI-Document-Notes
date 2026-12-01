@@ -40,10 +40,10 @@ class SourceItem(StrictModel):
 class SummaryContent(StrictModel):
     title: str = Field(min_length=1, max_length=180)
     short_summary: str = Field(min_length=1, max_length=3000)
-    sections: list[SummarySection] = Field(max_length=12)
+    sections: list[SummarySection] = Field(max_length=20)
     key_points: list[KeyPoint] = Field(max_length=30)
-    terms: list[TermDefinition] = Field(max_length=20)
-    review_questions: list[str] = Field(max_length=15)
+    terms: list[TermDefinition] = Field(max_length=30)
+    review_questions: list[str] = Field(max_length=20)
     insufficient_data: bool
     missing: list[str] = Field(max_length=12)
     warnings: list[str] = Field(max_length=12)
@@ -122,10 +122,10 @@ class JobStatus(StrictModel):
 class EditSummaryRequest(StrictModel):
     title: str = Field(min_length=1, max_length=180)
     short_summary: str = Field(min_length=1, max_length=3000)
-    sections: list[SummarySection] = Field(max_length=12)
+    sections: list[SummarySection] = Field(max_length=20)
     key_points: list[KeyPoint] = Field(max_length=30)
-    terms: list[TermDefinition] = Field(max_length=20)
-    review_questions: list[str] = Field(max_length=15)
+    terms: list[TermDefinition] = Field(max_length=30)
+    review_questions: list[str] = Field(max_length=20)
     insufficient_data: bool
     missing: list[str] = Field(max_length=12)
     warnings: list[str] = Field(max_length=12)

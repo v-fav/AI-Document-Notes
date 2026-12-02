@@ -230,6 +230,7 @@ def test_pr20_entrypoints_are_repeatable_single_worker_and_no_reload():
     assert "Database(settings.database_path)" in init_source
 
 
+
 def test_native_python_deployment_does_not_require_docker():
     assert not (ROOT / "Dockerfile").exists()
     assert not (ROOT / "docker-compose.yml").exists()
@@ -237,10 +238,11 @@ def test_native_python_deployment_does_not_require_docker():
     render_config = (ROOT / "render.yaml").read_text(encoding="utf-8")
     deployment_doc = (ROOT / "docs/deployment.md").read_text(encoding="utf-8")
     assert "runtime: python" in render_config
-    assert "mountPath: /data" in render_config
+    assert "plan: free" in render_config
+    assert "value: /tmp/studynotes-data" in render_config
+    assert "mountPath: /data" not in render_config
     assert "Docker" in deployment_doc
-    assert "не додає потрібної функціональності" in deployment_doc
-
+    assert "Зовнішнє розгортання" in deployment_doc
 
 def test_production_gemini_requires_real_budget_prices_and_key(tmp_path):
     cfg = make_config(

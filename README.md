@@ -235,6 +235,39 @@ python -m pytest -v tests_browser
 | BM25 retrieval proxy | Recall@5 = 1.00 на 6 невеликих прикладах | Лише невелика phrase-level перевірка; недостатня для висновку про реальну якість пошуку на різних документах. |
 | Історичний live-прогін Gemini, 29.11.2026 | 12/16 (75%), медіана повного часу 2 056 мс; модель `gemini-3.5-flash-lite`, prompt `summarize-v1` | Єдиний заархівований live-звіт. Два типи проблем повторилися двічі: пропуск термінів у `n01` та відсутність попередження про недостатність даних у `e01`. Це не підтверджує якість поточної конфігурації `gemini-3.8-flash`/`summarize-v3`. |
 
+## Розгортання
+
+Підготовлено `render.yaml` для Render Web Service на **native Python runtime**:
+
+- build: `python -m pip install --upgrade pip && python -m pip install -r requirements.txt`;
+- start: `python -m app.run`;
+- health check: `/health`;
+- один Uvicorn worker;
+- тариф: **Free**, без persistent disk;
+- тимчасове сховище: `/tmp/studynotes-data` (дані можуть втрачатися після перезапуску або redeploy);
+- початковий провайдер: `mock`, без платних викликів Gemini;
+- початкові обмеження: 5 AI-запитів на добу та $0.50 розрахункового бюджету.
+
+**Публічне розгортання потребує налаштування GitHub і Render.** Для використання Gemini потрібно додати API key, перевірений model ID та актуальні ціни у змінні середовища Render.
+
+Після створення сервісу перевірка виконується так:
+
+```powershell
+$env:DEMO_TOKEN = "значення з Render Environment"
+python scripts/smoke.py https://studynotes-ai-3mr9.onrender.com
+python scripts/smoke.py https://studynotes-ai-3mr9.onrender.com --file eval/fixtures/n03-english.txt --timeout 180
+```
+
+Linux/macOS:
+
+```bash
+export DEMO_TOKEN='значення з Render Environment'
+python scripts/smoke.py https://studynotes-ai-3mr9.onrender.com
+python scripts/smoke.py https://studynotes-ai-3mr9.onrender.com --file eval/fixtures/n03-english.txt --timeout 180
+```
+
+Детальніше про конфігурацію, обмеження збереження даних, smoke-перевірку та відкат: docs/deployment.md.
+
 ## Відомі обмеження
 
 - OCR для сканованих PDF без текстового шару не реалізований; такі файли відхиляються як нечитабельні.

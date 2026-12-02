@@ -65,7 +65,11 @@ class GeminiProvider:
 
             response = asyncio.run(bounded_request())
             if response.status_code >= 400:
-                self._raise_http_error(response.status_code, response.headers.get("Retry-After"))
+                self._raise_http_error(
+                    response.status_code,
+                    response.headers.get("Retry-After"),
+                    response.text,
+                )
         except (httpx.TimeoutException, TimeoutError) as exc:
             raise AppError("timeout", "Модель не відповіла в межах установленого часу. Спробуйте повторити запит.", 504, True) from exc
         except httpx.RequestError as exc:
@@ -103,28 +107,62 @@ class GeminiProvider:
             metadata={"response_mode": request.response_mode},
         )
 
+
     @staticmethod
-    def _raise_http_error(status: int, retry_after_header: str | None = None) -> None:
-        if status in (401, 403):
-            raise AppError("auth", "Сервіс генерації відхилив ключ доступу. Перевірте LLM_API_KEY.", 503, False)
-        if status == 429:
-            retry_after = 30
-            if retry_after_header:
-                try:
-                    retry_after = max(1, min(300, int(float(retry_after_header))))
-                except (TypeError, ValueError):
-                    try:
-                        retry_at = parsedate_to_datetime(retry_after_header)
-                        if retry_at.tzinfo is None:
-                            retry_at = retry_at.replace(tzinfo=timezone.utc)
-                        retry_after = max(1, min(300, int((retry_at - datetime.now(timezone.utc)).total_seconds())))
-                    except (TypeError, ValueError, OverflowError):
-                        retry_after = 30
-            raise AppError("rate_limit", "Досягнуто обмеження запитів сервісу генерації. Спробуйте пізніше.", 429, True, retry_after=retry_after)
-        if status in (408, 504):
-            raise AppError("timeout", "Сервіс генерації не відповів вчасно. Спробуйте повторити запит.", 504, True)
-        if status >= 500:
-            raise AppError("unavailable", "Сервіс генерації тимчасово недоступний.", 503, True)
+    def _raise_http_error(
+        status: int,
+        retry_after_header: str | None = None,
+        response_text: str = "",
+    ) -> None:
         if status == 400:
-            raise AppError("bad_request", "Сервіс генерації відхилив формат запиту. Перевірте модель і режим структурованої відповіді.", 502, False)
-        raise AppError("provider_error", "Не вдалося виконати запит до сервісу генерації.", 502, False)
+            print(
+                "\n========== GEMINI API ERROR ==========\n"
+                f"HTTP status: {status}\n"
+                f"Response: {response_text[:4000]}\n"
+                "======================================\n"
+            )
+            raise AppError(
+                "bad_request",
+                "Сервіс генерації відхилив формат запиту.",
+                502,
+                False,
+            )
+
+        if status in (401, 403):
+            raise AppError(
+                "auth",
+                "Сервіс генерації відхилив ключ доступу.",
+                503,
+                False,
+            )
+
+        if status == 429:
+            raise AppError(
+                "rate_limit",
+                "Досягнуто обмеження запитів.",
+                429,
+                True,
+            )
+
+        if status in (408, 504):
+            raise AppError(
+                "timeout",
+                "Сервіс генерації не відповів вчасно.",
+                504,
+                True,
+            )
+
+        if status >= 500:
+            raise AppError(
+                "unavailable",
+                "Сервіс генерації тимчасово недоступний.",
+                503,
+                True,
+            )
+
+        raise AppError(
+            "provider_error",
+            "Не вдалося виконати запит до сервісу генерації.",
+            502,
+            False,
+        )
